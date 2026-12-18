@@ -1,0 +1,31 @@
+// A run against the clock (the owner, 2026-12-16): three maps, three landscapes on each. The clock goes only while he walks; a fight
+// stops it. Seconds are added in one way: a clock found in the grass and thrown at a foe. Rules and numbers, nothing drawn.
+import { findPath } from '../../core/path.js';
+
+export const MAPS = ['garden', 'gate', 'hollow'], SHOTS = 3, HURRY = 15, QUICK = { s: 25, by: 1.45 };      // whose country each map is; landscapes on a map; the last seconds, when the clock is red; what a cup of coffee does on the map: so many seconds, so much faster
+// The time of a map is the shortest way through its three landscapes at his pace, so many times over. guess: to be set by playing.
+export const EASE = [4.6, 3.9, 3.3], SEEDS = [30, 8, 34, 6, 15, 60, 3, 10, 4];
+// what lies in the grass of a map, in the order in which places are found for it: the same on every map, so that a run can be reckoned (../clay-battle/duel.mjs)
+export const LYING = ['stone', 'coffee', 'stone', 'skull', 'clock', 'flask', 'stone', 'coffee', 'stone', 'clock', 'skull', 'stone', 'flask', 'coffee', 'clock', 'stone'];
+
+export function shortest(world, speed) {
+  const c = world.crystals.map((q) => q.stand), way = (a, b) => { const r = findPath(world, a, b); let d = 0, q = a; for (const p of r ? r.points : [b]) { d += Math.hypot(p.x - q.x, p.z - q.z); q = p; } return d; };
+  return Math.min(...[[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map(([i, j, k]) => way(world.start, c[i]) + way(c[i], c[j]) + way(c[j], c[k]))) / speed;
+}
+// what is on the nine pictures (cut_evidence.py); each plays with a famous scene: a shower, a hole in a door, a bicycle before the moon, a game of chess with
+// Death, the unmasking of a ghost, a shadow on the stairs, birds behind a bench, a twist contest, and the sofa of those who watch
+export const HEADLINES = { garden: ['Spring Shower', 'Hedge Row', 'Home Video'], gate: ['Stale Mate', 'Cover Story', 'Night Shift'], hollow: ['Bird Watch', 'Twist Ending', 'Prime Time'] };
+export const clockFace = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+
+export function makeRun(seed) {
+  const at = Math.max(0, SEEDS.indexOf(seed)), r = { seed, n: 0, spent: 0, left: 0, entry: 0, going: false, shots: MAPS.map(() => Array(SHOTS).fill(false)) };
+  return Object.assign(r, {
+    seedOf: (n) => (SEEDS.includes(seed) ? SEEDS[(at + n) % SEEDS.length] : seed + n), base: () => MAPS[r.n % MAPS.length],
+    // a map begins: what was left of the last one is carried over
+    open(world, speed) { r.entry = r.left + Math.round(shortest(world, speed) * EASE[r.n]); r.left = r.entry; r.going = false; },
+    again() { r.left = r.entry; r.going = false; r.shots[r.n].fill(false); },
+    tick(dt) { if (!r.going) return null; r.spent += dt; const was = Math.ceil(r.left); r.left = Math.max(0, r.left - dt); return r.left <= 0 ? 'over' : Math.ceil(r.left) !== was ? 'second' : null; },
+    shot(k) { const first = !r.shots[r.n][k]; r.shots[r.n][k] = true; return first; },
+    full: () => r.shots[r.n].every(Boolean), last: () => r.n === MAPS.length - 1, next() { r.n++; },
+  });
+}

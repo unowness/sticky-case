@@ -1,0 +1,1 @@
+{ "name": "Sticky Case", "short_name": "Sticky Case", "start_url": "./", "scope": "../", "display": "standalone", "orientation": "portrait", "background_color": "#0c0b0d", "theme_color": "#0c0b0d", "icons": [{ "src": "art/icon.png", "sizes": "512x512", "type": "image/png" }] }

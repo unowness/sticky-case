@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- The fight, third try: cels over gouache in a palette of ours, the interface real clay, PlayStation pixels or a soft line
+     over it all. ?foe=garden|gate|clocks|hollow ?fx=crt|ps1|soft ?mirror=1 (a left hand) ?still=1 ?mute=1 ?end=dead|late (the picture of a lost run). ?sky=torn|rays|hot the sky of the poster. Drum: a tap is a sure shot, held it
+     aims (let go when the ring closes), turned it reloads. Two strokes over the foe: tap anywhere to duck. Rules: rules.js; bots: node duel.mjs.
+     The thing in the hand: swipe up to throw. A thing that waits beside it: tap to take it in the hand; a flask or a cup in
+     the hand: tap to drink it. Where everything stands: frames.js; how large every word is: sizes.js. -->
+<html lang="en"><meta charset="utf-8"><title>Sticky Case: the fight</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #0c0b0d; }
+body { display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; font: 13px/1.4 -apple-system, sans-serif; }
+.phone { position: fixed; left: 50%; top: 50%; margin: -426px 0 0 -196.5px; width: 393px; height: 852px; overflow: hidden; } .phone.framed { border-radius: 46px; }
+.phone canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.phone button { all: unset; position: absolute; cursor: pointer; touch-action: none; border-radius: 50%; } .phone button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.lab { position: fixed; left: 24px; top: 24px; display: grid; gap: 4px; } .lab button { all: unset; cursor: pointer; color: #8d8a90; padding: 6px 10px; } .lab button.on { color: #fff; background: #232126; } .lab button:focus-visible { outline: 2px solid #fff; } .lab hr { border: 0; height: 12px; margin: 0; }
+.island { position: absolute; left: 133px; top: 11px; width: 126px; height: 37px; border-radius: 19px; background: #000; pointer-events: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.js" } }</script>
+<body><script type="module" src="battle.js"></script></body></html>
