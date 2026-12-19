@@ -5,6 +5,8 @@ import { figure } from './type.js';
 import { makeFlaps } from './flaps.js';
 import { CARD, SIZE } from './sizes.js';
 import { mergeVertices } from '../../vendor/three/addons/utils/BufferGeometryUtils.js';
+import { GAMMA, mix } from './gamma.js';
+import { CLEAN } from './crt.js';
 
 export const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 const noise = (x, y, z) => Math.sin(x * 1.7 + Math.sin(y * 1.3 + z)) * 0.5 + Math.sin(y * 2.1 + Math.sin(z * 1.9 + x * 0.7)) * 0.3 + Math.sin(z * 2.7 + x * 1.1) * 0.2;
@@ -49,11 +51,16 @@ export function clay(color, o = {}) {
 export const stoneGeo = (size) => { let g = new THREE.IcosahedronGeometry(size, 3); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 0.01); const p = g.attributes.position, v = V(0, 0), cuts = [[0.3, 0.8, 0.6, 0.8], [-0.7, 0.4, 0.6, 0.78], [0.8, -0.1, 0.6, 0.8], [-0.2, -0.6, 0.75, 0.78], [0.1, 0.15, 1, 0.84], [-0.9, -0.3, 0.2, 0.8], [0.5, -0.8, 0.3, 0.8], [-0.2, 1, 0, 0.82]].map(([x, y, z, d]) => [V(x, y, z).normalize(), d * size]);
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const [n, d] of cuts) { const o = v.dot(n) - d; if (o > 0) v.addScaledVector(n, -o); } v.y *= 0.82; p.setXYZ(i, v.x, v.y, v.z); } const n = knead(g, 1.6, 26).toNonIndexed(); creased(n, 0.5); return n; };
 
-export function makeClay(W, H, tvTexture, at) {
+// `moonlit`: the fight's own light, one shadow and the moon with its figures (sheet 1034); the map keeps its lamp until the owner has seen it there
+export function makeClay(W, H, tvTexture, at, moonlit = false) {
   const scene = new THREE.Scene(), DIST = 1500, camera = new THREE.PerspectiveCamera(2 * Math.atan(H / 2 / DIST) * 180 / Math.PI, W / H, 10, 4000);
   camera.position.set(W / 2, -H / 2, DIST); const root = new THREE.Group(); scene.add(root);
   const key = new THREE.DirectionalLight('#ffffff', 2.2), fill = new THREE.DirectionalLight('#8888ff', 1.1), air = new THREE.AmbientLight('#ffffff', 0.85); key.position.set(0.7, 1, 1.1); fill.position.set(-1, -0.6, 0.6); scene.add(key, fill, air);
-  const M = {}; for (const n of ['tv', 'tvDark', 'knob', 'drum', 'hub', 'cup', 'heart', 'card', 'digit', 'hp', 'steel', 'hole', 'star', 'ink', 'face', 'well', 'boot']) M[n] = clay('#888888', n === 'face' ? { dent: 0.16, shine: 8, specular: '#222222' } : n === 'hole' ? { dent: 0.3, shine: 4 } : n === 'cup' || n === 'heart' ? { shine: 46, specular: '#777777', dent: 0.5 } : {});
+  // one shadow and one light with the figures (glue.js): the fill and the air take the night's violet, the lamp a little of the moon; the moon behind lights their upper rims
+  for (const l of [key, fill, air]) l.layers.enable(CLEAN);      // they light what is drawn last on the glass too (crt.js)
+  if (moonlit) { fill.color.set(GAMMA.me.fold); fill.intensity = 1.4; air.color.set(mix('#ffffff', GAMMA.me.fold, 0.3)); key.color.set(mix('#ffffff', GAMMA.light, 0.4));
+    const back = new THREE.DirectionalLight(GAMMA.light, 2.4); back.position.set(-0.15, 0.8, -1.2); back.layers.enable(CLEAN); scene.add(back); }      // the lamp and the air as bright as before: the things the thumbs look for keep their light (frame-critic, 2026-12-19)
+  const M = {}; for (const n of ['tv', 'tvDark', 'knob', 'drum', 'hub', 'cup', 'heart', 'card', 'digit', 'hp', 'steel', 'hole', 'star', 'ink', 'face', 'well', 'boot', 'shaft', 'nock']) M[n] = clay('#888888', n === 'face' ? { dent: 0.16, shine: 8, specular: '#222222' } : n === 'hole' ? { dent: 0.3, shine: 4 } : n === 'cup' || n === 'heart' ? { shine: 46, specular: '#777777', dent: 0.5 } : {});
   const mesh = (g, m, to, x = 0, y = 0, z = 0) => { const a = new THREE.Mesh(g, m); a.position.set(x, y, z); to.add(a); return a; }, put = (geos, m, to) => geos.map((g) => mesh(g, m, to));
   const spot = (x, y, z = 0) => { const g = new THREE.Group(); g.position.set(x, -y, z); root.add(g); return g; };
 
@@ -90,15 +97,20 @@ export function makeClay(W, H, tvTexture, at) {
   { const g = turn.children[0].geometry; creased(g, 0.75); }
   const back = new THREE.CircleGeometry(dr - 9, 40); mesh(back, M.hole, turn, 0, 0, -30);
   const hub = new THREE.SphereGeometry(dr * 0.2, 22, 16); hub.scale(1, 1, 0.55); mesh(knead(hub, 0.9, 14), M.hub, turn, 0, 0, 2);
-  const cups = Array.from({ length: 6 }, (_, k) => { const a = k * Math.PI / 3, g = new THREE.Group(), r = hr * 0.84; g.position.set(Math.sin(a) * R, Math.cos(a) * R, -9); turn.add(g);
-    mesh(knead(new THREE.LatheGeometry([[0.01, -8], [r * 0.5, -6], [r * 0.92, 5], [r, 9], [r * 0.9, 11], [r * 0.72, 6], [r * 0.4, 1], [0.01, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 24).rotateX(Math.PI / 2), 0.4, 10), M.cup, g); mesh(new THREE.SphereGeometry(r * 0.3, 12, 10), M.cup, g, 0, 0, 3); return g; });
+  // A dart's cup, made once: what sticks to the glass, what marks a choice in Settings. In the drum the darts are seen from behind, as the one who shoots
+  // sees his drum (the owner, 2026-12-19: «Барабан как будто на нас смотрит, он должен смотреть в обратную сторону», «Барабан со спины»): in each chamber
+  // a cap on a dark shaft sunk in the chamber (frame-critic: two lumps of one paint read as pegs); the cups look at the foe. `cups` keeps its name: a chamber shown full.
+  const cup = new THREE.Group(); { const r = hr * 0.84; mesh(knead(new THREE.LatheGeometry([[0.01, -8], [r * 0.5, -6], [r * 0.92, 5], [r, 9], [r * 0.9, 11], [r * 0.72, 6], [r * 0.4, 1], [0.01, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 24).rotateX(Math.PI / 2), 0.4, 10), M.cup, cup); mesh(new THREE.SphereGeometry(r * 0.3, 12, 10), M.cup, cup, 0, 0, 3); }
+  const cups = Array.from({ length: 6 }, (_, k) => { const a = k * Math.PI / 3, g = new THREE.Group(); g.position.set(Math.sin(a) * R, Math.cos(a) * R, -9); turn.add(g);
+    mesh(knead(new THREE.CylinderGeometry(hr * 0.34, hr * 0.38, 26, 20).rotateX(Math.PI / 2), 0.3, 8), M.shaft, g, 0, 0, -14);
+    const cap = new THREE.SphereGeometry(hr * 0.5, 22, 12); cap.scale(1, 1, 0.42); mesh(knead(cap, 0.5, 10), M.nock, g, 0, 0, 8); return g; });
 
   // ---------- the blow's star, made once and shown when needed ----------
   const starShape = new THREE.Shape(); for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2, r = k % 2 ? 27 : 46 + (k * 7) % 11; starShape[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.86); }
   const star = spot(0, 0, 60); { let g = new THREE.ExtrudeGeometry(starShape, { depth: 6, bevelThickness: 4, bevelSize: 3, bevelSegments: 3 }); mesh(g, M.star, star); } star.visible = false;
 
   const hurts = (v, size, mat) => { const g = star.userData.num; if (g) star.remove(g); const n = star.userData.num = figure(v, size, { face: mat }); n.position.z = 13; star.add(n); };
-  return { limbs, stick() { const [x, y] = [[-0.72, 0.5], [0.6, -0.62], [0.1, 0.8], [-0.5, -0.7], [0.85, 0.4], [-0.95, -0.1], [0.3, -0.1], [-0.2, 0.1], [0.95, -0.2]][stuck.userData.n++ % 9], c = cups[0].clone(); c.visible = true; c.position.set(gx + x * gw * 0.4, by + y * gh * 0.36, 16); c.rotation.set(0.1, x * 0.3, x); c.scale.setScalar(0.62); stuck.add(c); if (stuck.children.length > 9) stuck.remove(stuck.children[0]); }, unstick() { stuck.clear(); stuck.userData.n = 0; }, root, M, key, fill, spot, mesh, put, scene, camera, tv, knob, feelers, hp, blow, drum, turn, cups, star, heart,
+  return { limbs, stick() { const [x, y] = [[-0.72, 0.5], [0.6, -0.62], [0.1, 0.8], [-0.5, -0.7], [0.85, 0.4], [-0.95, -0.1], [0.3, -0.1], [-0.2, 0.1], [0.95, -0.2]][stuck.userData.n++ % 9], c = cup.clone(); c.visible = true; c.position.set(gx + x * gw * 0.4, by + y * gh * 0.36, 16); c.rotation.set(0.1, x * 0.3, x); c.scale.setScalar(0.62); stuck.add(c); if (stuck.children.length > 9) stuck.remove(stuck.children[0]); }, unstick() { stuck.clear(); stuck.userData.n = 0; }, root, M, key, fill, spot, mesh, put, scene, camera, tv, knob, feelers, hp, blow, drum, turn, cups, cup, star, heart,
     // both tell how many leaves are going to fall
     setHp: (v) => { heart.userData.few = v < 7; return hpLeaves.set(String(v).padStart(2), v < 7); }, setBlow: (v, hot) => blowLeaves.set(v, hot), leaves(dt) { hpLeaves.frame(dt); blowLeaves.frame(dt); },
     // two knocks and a rest; quicker when little is left
@@ -106,7 +118,7 @@ export function makeClay(W, H, tvTexture, at) {
     // the number of a blow on its star; the star tells how hard it was, the number is of one height
     pop(x, y, v, big = 1, mine = false) { star.children[0].material = mine ? M.cup : M.star; star.visible = true; star.position.set(x, -y, 60); Object.assign(star.userData, { t: 0, big }); hurts(v, SIZE.hit / big, mine ? M.face : M.digit); },
     beat(b) { for (const m of clays) if (m.userData.s) m.userData.s.uniforms.beat.value = b; },
-    paint(p) { const u = p.ui; for (const n of ['tv', 'tvDark', 'knob', 'drum', 'hub', 'cup', 'card', 'digit', 'hp']) M[n].color.set(u[n]); M.heart.color.set(u.heart || u.cup); M.steel.color.set(p.steel); M.hole.color.set(p.ink); M.star.color.set(u.hp); M.ink.color.set(p.ink); M.well.color.set('#0b0a0e'); M.boot.color.set('#6d4640'); M.face.color.set('#fffaf0'); M.face.emissive.set('#4a463c'); key.color.set(p.light); fill.color.set(p.fill); } };
+    paint(p) { const u = p.ui; for (const n of ['tv', 'tvDark', 'knob', 'drum', 'hub', 'cup', 'card', 'digit', 'hp']) M[n].color.set(u[n]); M.shaft.color.set(p.coatShade || p.ink); M.nock.color.set(p.sole || p.paper[0]); M.heart.color.set(u.heart || u.cup); M.steel.color.set(p.steel); M.hole.color.set(p.ink); M.star.color.set(u.hp); M.ink.color.set(p.ink); M.well.color.set('#0b0a0e'); M.boot.color.set('#6d4640'); M.face.color.set('#fffaf0'); M.face.emissive.set('#4a463c'); key.color.set(p.light); fill.color.set(p.fill); } };
 }
 // Smooth where the form is round, a crease where two faces meet at more than `angle`.
 export function creased(g, angle) {

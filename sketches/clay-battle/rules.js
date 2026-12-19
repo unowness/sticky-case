@@ -22,6 +22,11 @@ export const THINGS = {
   clock: { soft: 1, hard: 2, time: 12 },                        // seconds for the run
   coffee: { soft: 2, hard: 3, free: true, drink: 4 },           // quick: thrown or drunk, his turn goes on
 };
+// What goes into one fight: four of his things, drawn at random and in a random order; the rest stay in his pockets till the fight is over (the owner,
+// 2026-12-19: «На один бой дается только 4, и они рандомно мешаются», asked where from: «Из карманов, 4 случайных»). Four is what the foot of the fight shows:
+// one under the thumb, three waiting. `rnd`: a number from 0 to 1.
+export const HAND = 4;
+export function deal(bag, rnd) { const rest = [...bag], hand = []; while (hand.length < HAND && rest.length) hand.push(rest.splice(Math.floor(rnd() * rest.length), 1)[0]); return { hand, rest }; }
 export const KINDS = Object.keys(THINGS), START = ['stone', 'stone', 'coffee'];      // every kind; what he has at the gate of the first map
 // A tap just before his blow lands: he ducks. `early`: how long before it the tap still counts, ms. Only the first tap is heard.
 export const DUCK = { early: 360 };

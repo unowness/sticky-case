@@ -9,8 +9,11 @@
 // low under the clock, elsewhere; `side`: how near to an edge.
 // The foot of a fight is laid anew (2026-12-17: «пересобери низ во время боя … неудобно так крутить будет барабан, когда он весь в экран не лезет … чтобы геометрия перса читалась и размеры нормальные были»): the sleuth stands a size
 // smaller and higher, from the hat to the iron of his near heel, and nothing lies on him; under his boots is one row for the thumbs, its middles on one line: the drum, whole, what waits, the thing in the hand.
+// The drum a tenth larger and the stone a tenth smaller (the owner, 2026-12-19: «Барабан бы я чуть побольше сделал, камень чуть поменьше», «+10% и −10%»): the drum grown
+// from its lower outer corner, so that its margins to the edge and the bar stay; the row's middles on one line again; what waits moved 11 toward the hand, so that it
+// belongs to the hand it waits for and not to the drum (frame-critic, 2026-12-19).
 export const FRAME = { hero: [0.88, -31, -36.6], mound: [300, 448], land: 1.1, step: [-31, 18], size: 1.231, foe: { garden: [-2, 0], gate: [-18, 0], clocks: [8, 12], hollow: [-4, -14] }, moon: [-62, -63.4, 1.012],
-  tv: [19, 26, 150, 140.5], hp: [32, 197], blow: [377, 130], hurt: [105, 422], drum: [92, 742, 74], hand: [322, 742, 53], wait: [[242, 790, 1.15], [190, 790, 1], [217, 741, 1.12]],
+  tv: [19, 26, 150, 140.5], hp: [32, 197], blow: [377, 130], hurt: [105, 422], drum: [99.4, 734.6, 81.4], hand: [322, 734.6, 47.7], wait: [[253, 790, 1.15], [201, 790, 1], [228, 733.6, 1.12]],
   map: { at: 0.612, him: 1.105, clock: [135, 708.5], cup: [32, 660], slots: [354, 140.5, 51.5], pocket: [54, 794.5, 94.4], free: [276, 214], foot: [610, 699], side: 50 } };
 const BOOT = [285, 690], [k, dx, dy] = FRAME.hero;
 // a point, or a box [x, y, width, ...], that goes with the sleuth

@@ -8,9 +8,9 @@ import { FEET, FRAME, withFoe, withHero } from './frames.js';
 import { CARD, HEAD, SIZE, TITLE, along } from './sizes.js';
 import { bob } from './float.js';
 import { makeClay } from './clay.js';
-import { makeCrt, makeOver } from './crt.js';
+import { chosenFx, makeCrt, makeOver } from './crt.js';
 import { FRAMED, makeScreen } from './screen.js';
-import { makeBag, WAITING } from './bag.js';
+import { ORBIT, makeBag, WAITING } from './bag.js';
 import { makeLoot } from './loot.js';
 import { makeShove } from './shove.js';
 import { makeCry } from './cry.js';
@@ -21,7 +21,7 @@ import { makeFallen } from './fallen.js';
 import { makeAim } from './aim.js';
 import { makeSounds } from './sounds.js';
 import { makeSpace } from './music.js';
-import { CHAMBERS, DUCK, FULL, SHOT, THINGS, aimed, makeFight, spoils } from './rules.js';
+import { CHAMBERS, DUCK, FULL, SHOT, THINGS, aimed, deal, makeFight, spoils } from './rules.js';
 // Opened by the map (?map=1, sketches/cel-walk): it waits to be called, and hands the sleuth back when one of the two is down.
 const HOST = new URLSearchParams(location.search).has('map') && parent !== window ? parent : null;
 
@@ -34,11 +34,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)), calmMotion = matchMe
 // «на отзеркаленной версии меняем только контроллы местами»). `flip` stays for the places that once turned over with the picture.
 const HANDED = Q.has('mirror'), LEFTY = false, flip = (x) => x, swap = HANDED ? (x) => W - x : (x) => x;
 const [tvX, tvY0, tvW, tvH] = FRAME.tv, [, , DR] = FRAME.drum, [, , SR] = FRAME.hand, HIT = wideOf('Hit in', SIZE.label / 1.2);
-const AT = { tv: [flip(tvX + tvW / 2) - tvW / 2, tvY0, tvW, tvH], hp: [flip(FRAME.hp[0]), FRAME.hp[1]], blow: [flip(FRAME.blow[0]), FRAME.blow[1]], side: LEFTY ? -1 : 1, leaf: LEFTY ? HIT + 8 + CARD.w / 2 : -CARD.w / 2, drum: [swap(FRAME.drum[0]) + (HANDED ? 6 : 0), FRAME.drum[1] + (HANDED ? 8 : 0), DR], stone: [swap(FRAME.hand[0]), FRAME.hand[1]] };
+const AT = { tv: [flip(tvX + tvW / 2) - tvW / 2, tvY0, tvW, tvH], hp: [flip(FRAME.hp[0]), FRAME.hp[1]], blow: [flip(FRAME.blow[0]), FRAME.blow[1]], side: LEFTY ? -1 : 1, leaf: LEFTY ? HIT + 8 + CARD.w / 2 : -CARD.w / 2, drum: [swap(FRAME.drum[0]), FRAME.drum[1], DR], stone: [swap(FRAME.hand[0]), FRAME.hand[1]] };
 
 const glass = makeScreen(W, H), { phone } = glass;
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: Q.has('still') }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setPixelRatio(3); renderer.setSize(W, H, false); renderer.autoClear = false; phone.append(renderer.domElement); glass.attach(renderer);
-const FIRST = SCENES[Q.get('foe')] ? Q.get('foe') : 'garden', stage = await makeStage(W, H, FIRST, LEFTY), ui = makeClay(W, H, stage.tv.rt.texture, AT), bag = makeBag(ui, AT.stone, FRAME.wait.map(([x, y, k]) => [swap(x), y, k]), HANDED ? 1 : -1), voice = makeVoice(Q.has('mute')), space = Q.has('mute') ? null : makeSpace(HOST?.music, Q.get('music')), sounds = makeSounds(Q.has('mute'), space), aim = makeAim(ui);
+const FIRST = SCENES[Q.get('foe')] ? Q.get('foe') : 'garden', stage = await makeStage(W, H, FIRST, LEFTY), ui = makeClay(W, H, stage.tv.rt.texture, AT, true), bag = makeBag(ui, AT.stone, FRAME.wait.map(([x, y, ...rest]) => [swap(x), y, ...rest]), HANDED ? 1 : -1, Q.get('queue') === 'rows' ? null : ORBIT[Q.get('queue')] || ORBIT.orbit), voice = makeVoice(Q.has('mute')), space = Q.has('mute') ? null : makeSpace(HOST?.music, Q.get('music')), sounds = makeSounds(Q.has('mute'), space), aim = makeAim(ui);
 
 // ---------- what is shouted: with the stage, in its pixels and its paints ----------
 const over = makeOver(W, H), line = (l) => along(l, W, LEFTY), ranks = makeRanks(stage.behind, over, W, LEFTY), cry = makeCry(stage.behind, W, LEFTY, (k) => { if (k === 1) shove('out'); }), loot = makeLoot(ui, over, phone, W, LEFTY), fallen = await makeFallen(W, H, phone, calmMotion);
@@ -61,11 +61,11 @@ let shouting = 0; const say = async (name, ms) => {
 };
 
 // ---------- the last pass ----------
-const crt = makeCrt(W, H), { FX } = crt;
+const crt = makeCrt(W, H);
 let pal = PALETTES.alley;
 function look(p, f) { if (p) { pal = PALETTES[p]; stage.paint(pal); ui.paint(pal); crt.dark(pal.ink); dyeWords(pal); look.p = p; } if (f) { stage.cut(crt.use(f).cut); look.f = f; } document.querySelectorAll('.lab button').forEach((b) => b.classList.toggle('on', b.dataset.k === stage.now || b.dataset.k === look.f)); }
-if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const k in SCENES) b(k, SCENES[k].name, () => { if (!s.busy) enter(k); }); lab.append(document.createElement('hr')); for (const [k, t] of [['crt', 'PS1 ON AN OLD TV'], ['ps1', 'PS1'], ['soft', 'SOFT LINE']]) b(k, t, () => look(null, k)); document.body.append(lab); const island = document.createElement('i'); island.className = 'island'; phone.append(island); }
-look(null, FX[Q.get('fx')] ? Q.get('fx') : 'crt');
+if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const k in SCENES) b(k, SCENES[k].name, () => { if (!s.busy) enter(k); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => look(null, k)); document.body.append(lab); const island = document.createElement('i'); island.className = 'island'; phone.append(island); }
+look(null, chosenFx(Q.get('fx')));      // the address, else the player's two switches (crt.js)
 
 // ---------- the television: whose face is on, with a breath of snow between ----------
 const { foe, hero } = stage, ready = () => hero.show(duel.full[duel.top] ? 'aim' : 'empty');      // with a dart in the barrel, or without
@@ -83,7 +83,7 @@ const POCKETS = ['stone', 'coffee', 'skull', 'flask', 'clock', 'stone', 'coffee'
 let duel = makeFight(FIRST); const s = { busy: false, next: null, hits: 0, misses: 0, guard: false, duckTo: 0, ducked: false };
 let lost = 0, torn = 0, sky = 0, skyRed = false, angle = 0, angleTo = 0, kick = 0, press = 0, hpJump = 0, blowJump = 0, flare = 0, melting = false; let map = 0; const flights = [], set = { x: 0, to: 0 }, gone = { x: 0, to: 0 };      // `set`: how far the scenery is struck; `gone`: the television has left
 // a new fight: another place, another foe; the sleuth and the interface stay
-function enter(id, hp = FULL, things = POCKETS) { loot.hide(); tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; ui.setHp(hp); ui.setBlow(duel.blow); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); if (stage.boss) comeOut(); }
+function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand) { loot.hide(); tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; ui.setHp(hp); ui.setBlow(duel.blow); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); if (stage.boss) comeOut(); }
 // The face in the corner was never his: the picture turns, the set shakes, jumps down and stands before him.
 async function comeOut() {
   s.busy = true; const id = duel; await wait(900); if (duel !== id) return; sounds.play('static'); stage.tv.show('foe-calm'); channel = 'foe-calm'; queue++; tvJump = 1; await wait(900); if (duel !== id) return; tvJump = 1.4; stage.tv.show('foe-grin'); channel = 'foe-grin'; sounds.play('foe'); await wait(500); if (duel !== id) return;
@@ -182,7 +182,7 @@ const throwThing = (from, vx, vy) => act(async () => {
   if (good) { const r = duel.toss(thing.kind, speed > 1.6); sounds.play('land', thing.kind); const hit = hurtFoe(r.hurt, r.twice ? 'crit' : thing.kind === 'stone' ? 'hit' : 'own'); await (duel.foe && LANDS[thing.kind](r)); await hit; if (r.free && duel.foe) { foe.show('wait'); foe.dx = 0; return refill(); } } else { s.misses++; sounds.play('miss'); show(['foe-grin', 900], ['me']); await wait(300); }
   await after(); await refill();
 });
-const refill = async () => { if (!bag.size && !HOST) { await wait(500); bag.fill(POCKETS); } };      // only when nobody sent him: the page by itself never runs dry
+const refill = async () => { if (!bag.size && !HOST) { await wait(500); bag.fill(deal(POCKETS, Math.random).hand); } };      // only when nobody sent him: the page by itself never runs dry
 // The thing in his hand, used on himself: it flies to his mouth and he drinks. Coffee is quick, a flask costs a move. What cannot be drunk, or is not needed, only shakes.
 const LIPS = withHero([128, 366]);
 const drink = () => act(async () => {
@@ -259,6 +259,7 @@ function frame(now) {
   if (hold?.kind === 'drum' && s.busy) hold.t = now; if (hold?.kind === 'drum' && !hold.turning && !s.busy && duel.full[duel.top] && now - hold.t > SHOT.hold) { const [x, y] = FACE(); aim.frame(now - hold.t, [flip(x), y], beat); press = Math.max(press, 0.4); } else aim.hide();
   // the thing in the hand: under the finger, or rolling back to its place
   if (hold?.kind === 'stone') back = [hold.at[0] - hold.p[0], hold.at[1] - hold.p[1]]; else { const k = Math.exp(-dt * 14); back = [back[0] * k, back[1] * k]; }
+  if (bag.orbit) nextB.forEach((b, k) => { const p = bag.where(k + 1), on = !!p && p[2] > -0.3; b.style.display = on ? '' : 'none'; if (on) Object.assign(b.style, { left: p[0] - 27 + 'px', top: p[1] - 27 + 'px' }); });      // on the ring the buttons go with their things; one behind the hand is not to be pressed
   label(); bag.frame(dt, [back[0] + Math.sin(now / 22) * refuse * 7, back[1]], hold?.kind === 'stone', away.x, calmMotion ? 0 : tw, duel.hp < FULL && !s.busy); loot.frame(dt, beat); cry.frame(dt, beat, calmMotion ? 0 : 2.6); title?.frame(dt, beat, 0); hitIn.frame(dt, beat, calmMotion || duel.blow > 1 ? 0 : 1); for (const k in SAY) SAY[k].frame(dt, beat, calmMotion ? 0 : 1.2); ranks.frame(dt, beat, calmMotion ? 0 : 1.2); fallen.frame(dt, beat); stage.flakes.frame(dt);
   for (const f of [...flights]) {
     f.t = Math.min(1, f.t + dt * 1000 / f.ms); const k = f.t, x = f.from[0] + (f.to[0] - f.from[0]) * k, y = f.from[1] + (f.to[1] - f.from[1]) * k - Math.sin(k * Math.PI) * (f.arc || 0), z = 1 + (f.small - 1) * k;
@@ -279,7 +280,8 @@ function draw() {
 async function blizzard(from, to) { if (calmMotion) { crt.snow.value = to; await wait(120); return; } for (let k = 0; k <= 5; k++) { crt.t.value = Math.random() * 90; crt.snow.value = from + (to - from) * k / 5; await wait(55); } crt.snow.value = to > 0.5 ? 1 : 0; }
 async function leave(how, taken = null) { await blizzard(0, 1); HOST.postMessage({ fight: how, hp: duel.hp, things: taken ? [...bag.kinds(), taken] : bag.kinds(), taken, time: duel.time }, location.origin); awake = false; }
 if (HOST) addEventListener('message', async (e) => {
-  if (e.source !== HOST || e.origin !== location.origin || !e.data.foe) return; const { foe: id, hp, things } = e.data; map = e.data.map || 0;
+  if (e.source !== HOST || e.origin !== location.origin) return; if (e.data.fx) { look(null, chosenFx(e.data.fx)); return; }      // the switches turned in Settings on the map
+  if (!e.data.foe) return; const { foe: id, hp, things } = e.data; map = e.data.map || 0;
   ready(); ranks.hide(); stage.hat.g.visible = false; aside.to = aside.x = away.to = away.x = 0; s.next = null; enter(id, hp, things); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } await blizzard(1, 0);
 });
 if (Q.has('end')) (async () => { for (;;) { await fallen.show(sounds.play); fallen.hide(); } })();      // ?end: the end of a run by itself

@@ -9,7 +9,7 @@ import { makeLeaves } from '../../ui/leaves.js';
 import { makeCards, shared } from '../paper-walk/billboards.js';
 import { PALETTES } from '../clay-battle/palettes.js';
 import { GAMMA_NAME, LOOKS } from '../clay-battle/gamma.js';
-import { choose } from '../clay-battle/choice.js';
+import { choose, chosen } from '../clay-battle/choice.js';
 import { dye } from '../clay-battle/dye.js';
 import { SCENES } from '../clay-battle/scenes.js';
 import { FRAME, switches } from '../clay-battle/frames.js';
@@ -18,7 +18,7 @@ import { bob } from '../clay-battle/float.js';
 import { makeFlaps } from '../clay-battle/flaps.js';
 import { figure } from '../clay-battle/type.js';
 import { block, clay, knead, makeClay } from '../clay-battle/clay.js';
-import { makeCrt, makeOver } from '../clay-battle/crt.js';
+import { chosenFx, fxOf, makeCrt, makeOver } from '../clay-battle/crt.js';
 import { FRAMED, makeScreen } from '../clay-battle/screen.js';
 import { makeTv } from '../clay-battle/tv.js';
 import { PLACES, NAMES } from './places.js';
@@ -28,7 +28,8 @@ import { dyeWords, makeWord } from '../clay-battle/letters.js';
 import { makeFallen } from '../clay-battle/fallen.js';
 import { makeSounds } from '../clay-battle/sounds.js';
 import { makeMusic } from '../clay-battle/music.js';
-import { FULL, KINDS, START, THINGS } from '../clay-battle/rules.js';
+import { FULL, KINDS, START, THINGS, deal } from '../clay-battle/rules.js';
+import { stream } from '../../core/rng.js';
 import { makeShove } from '../clay-battle/shove.js';
 import { makeWon, posters } from '../clay-battle/won.js';
 import { HEADLINES, HURRY, MAPS, QUICK, SHOTS, clockFace, makeRun } from './run.js';
@@ -85,7 +86,8 @@ function brew(s) { wake.left = s; if (T) T.hero.speed = wake.stride * (s > 0 ? Q
 let clockShown = ''; const setClock = () => { const t = clockFace(run.left), hot = run.left <= HURRY; if (t + hot !== clockShown) { clockShown = t + hot; ui.setBlow(t, hot); if (hot && run.going) clockJump = Math.max(clockJump, 0.5); } };
 function count(p) { const b = p.badge; b.visible = p.n > 1; if (b.userData.num) b.remove(b.userData.num); b.userData.num = figure(p.n, SIZE.print, { face: ui.M.digit }); b.userData.num.position.z = 6; b.add(b.userData.num); }
 // the order in which he found them is the order in which he throws them; the tray shows the same things sorted by kind
-let bag = []; const SAYS = { '': 'An empty pocket', stone: 'Stones, thrown in a fight', flask: 'Flask, drink', coffee: 'Coffee, drink', skull: 'Skull, look at it', clock: 'Clock, look at it' };
+// four of them go into a fight, drawn by the map's own stream (rules.js, deal); `aside`: the rest, in the pockets till he is back
+let bag = [], aside = [], dealer = null; const dealt = () => { const { hand, rest } = deal(bag, () => dealer.range(0, 1)); aside = rest; return hand; }; const SAYS = { '': 'An empty pocket', stone: 'Stones, thrown in a fight', flask: 'Flask, drink', coffee: 'Coffee, drink', skull: 'Skull, look at it', clock: 'Clock, look at it' };
 const pocket = (kind) => pockets.find((p) => p.kind === kind) || pockets.find((p) => !p.kind) || (THINGS[kind].drink ? pockets.findLast((p) => !THINGS[p.kind].drink) : pockets.at(-1)), fill = (p, kind) => { if (p.thing) p.g.remove(p.thing); p.kind = kind; p.n = 0; p.thing = kind ? goods[kind] : null; if (kind) p.g.add(p.thing); if (p.b) p.b.setAttribute('aria-label', SAYS[kind]); };
 const carry = (kinds) => {
   bag = kinds; const all = new Set(bag), homeless = () => [...all].filter((k) => !pockets.some((p) => p.kind === k)); for (const p of pockets) if (p.kind && !all.has(p.kind)) fill(p, '');
@@ -107,7 +109,7 @@ const clearOf = (y) => Math.max(0.001, Math.min(1, (y - 150) / 34, (F.foot[1] + 
 let bagWas = [...START], hpWas = FULL;
 function settle(again) {
   if (T) brew(0); if (plot) { scene.remove(plot); plot.traverse((o) => o.geometry?.dispose()); }
-  plot = new THREE.Group(); scene.add(plot); land = makeLand(run.seedOf(run.n), run.base()); ({ world, T, things, camps } = land); wake.stride = T.hero.speed; state = makeState(world, null, T); clock = makeClock('puppet', T);
+  plot = new THREE.Group(); scene.add(plot); land = makeLand(run.seedOf(run.n), run.base()); dealer = stream(run.seedOf(run.n), 'deal'); ({ world, T, things, camps } = land); wake.stride = T.hero.speed; state = makeState(world, null, T); clock = makeClock('puppet', T);
   state.enemies.forEach((e) => { e.place = camps.find((c) => c.id === e.camp).place; }); ground = makeGround(land, groundMap, shared); plot.add(ground.mesh);
   const props = makeCards(plot, propsMap, atlas.props.size, atlas.props.cells, land.cards.length); for (const c of land.cards) props.add({ ...c, shadow: c.shadow ?? 1 });
   leaves = makeLeaves(world, plot); if (place) leaves.flat(PLACES[place].grass); things.forEach(lay); lamps = world.crystals.map((c) => { const g = makeThing('crystal', inGrass); g.scale.setScalar(1.35 / 52); plot.add(g); return { c, g }; }); signs.set(world.crystals.map((c) => ({ c, place: land.placeOf(c.x, c.z) })));
@@ -194,12 +196,14 @@ async function finish() {
   run.next(); settle(); show(['me']); mode = 'walk'; aim(0); blizzard(1, 0);
 }
 // the last fight is his with all his health; lost, it begins again with what he had; won, the case is closed and the first page comes
-async function boss() { loadGuest(); while (!ready) { crt.t.value = Math.random() * 90; await wait(60); } setHp(FULL); carry([...bagWas]); against = 'set'; mode = 'fight'; guest.contentWindow.postMessage({ foe: 'set', hp, things: bag, map: run.n }, location.origin); guest.classList.add('on'); guest.focus(); }
+async function boss() { loadGuest(); while (!ready) { crt.t.value = Math.random() * 90; await wait(60); } setHp(FULL); carry([...bagWas]); against = 'set'; mode = 'fight'; guest.contentWindow.postMessage({ foe: 'set', hp, things: dealt(), map: run.n }, location.origin); guest.classList.add('on'); guest.focus(); }
 async function ending() {
   mode = 'snow'; const shown = won.show(clockFace(run.spent), sounds.play); await blizzard(1, 0); const next = await shown; sounds.play('static'); await blizzard(0, 1); won.hide(); dyeWords(pal); if (next === 'again') return void newRun(1); await firstPage();
 }
 // ---------- the first page, the gallery, a new run ----------
-const menu = await makeMenu({ ui, over, view, phone, W, H, calm, saved, hand, looks: { now: GAMMA_NAME, all: await Promise.all(LOOKS.map(async ([id, label]) => ({ id, label, map: await picture(`look-${id}`) }))), to: repaint }, thing: (k) => makeThing(k, inHand), sky: openSky, play: sounds.play, face: (...list) => show(...list), lefty: LEFTY, go: (to) => (to === 'new' ? newRun() : toPage(to)), cards: MAPS.flatMap((p) => HEADLINES[p].map((_, k) => ({ id: nameOf(p, k), place: p, dark: [PALETTES[PLACES[p].pal].cloud, PALETTES[PLACES[p].pal].sky[0]], card: (size) => evidence(p, k, size) }))) });
+// the two switches of the screen (crt.js), turned in Settings: kept with his other choices, the map's look at once, and the fight's when it is there
+const screen = { get pixels() { return chosen('pixels'); }, get lines() { return chosen('lines'); }, to(k, on) { choose(k, on); const f = fxOf(chosen('pixels'), chosen('lines')); effect(f); if (guest.src) guest.contentWindow?.postMessage({ fx: f }, location.origin); } };
+const menu = await makeMenu({ ui, over, view, phone, W, H, calm, saved, hand, screen, looks: { now: GAMMA_NAME, all: await Promise.all(LOOKS.map(async ([id, label]) => ({ id, label, map: await picture(`look-${id}`) }))), to: repaint }, thing: (k) => makeThing(k, inHand), sky: openSky, play: sounds.play, face: (...list) => show(...list), lefty: LEFTY, go: (to) => (to === 'new' ? newRun() : toPage(to)), cards: MAPS.flatMap((p) => HEADLINES[p].map((_, k) => ({ id: nameOf(p, k), place: p, dark: [PALETTES[PLACES[p].pal].cloud, PALETTES[PLACES[p].pal].sky[0]], card: (size) => evidence(p, k, size) }))) });
 async function toPage(name) { if (away && name === 'menu') return void backToPlay(); mode = 'snow'; sounds.play('static'); await blizzard(0, 1); if (hand.changed && name === 'menu') { const u = new URL(location.href); u.searchParams.delete('mirror'); u.searchParams.delete('at'); location.replace(u); return; }      // the other hand: the set is built anew, with everything on the other side
   dyeWords(PALETTES.night); await menu.to(name); mode = name; await blizzard(1, 0); }
 // Other colours: every sheet is painted as it is read (dye.js), so the page is read anew, under the snow of a turned channel, and comes back to the same place.
@@ -237,13 +241,13 @@ const guest = document.createElement('iframe'); guest.title = 'The fight'; guest
 async function blizzard(from, to) { if (calm) { crt.snow.value = to; await wait(120); return; } for (let k = 0; k <= 5; k++) { crt.t.value = Math.random() * 90; crt.snow.value = from + (to - from) * k / 5; await wait(55); } crt.snow.value = to > 0.5 ? 1 : 0; }
 async function caught(e) {
   mode = 'snow'; want = null; against = e; loadGuest(); show(['foe-mad', 900]); sounds.play('static'); await blizzard(0, 1); while (!ready) { crt.t.value = Math.random() * 90; await wait(60); }
-  mode = 'fight'; guest.contentWindow.postMessage({ foe: e.place, hp, things: bag, map: run.n }, location.origin); guest.classList.add('on'); guest.focus();
+  mode = 'fight'; guest.contentWindow.postMessage({ foe: e.place, hp, things: dealt(), map: run.n }, location.origin); guest.classList.add('on'); guest.focus();
 }
 addEventListener('message', async (m) => {
   if (m.source !== guest.contentWindow || m.origin !== location.origin) return; const d = m.data; if (d.fight === 'ready') { ready = true; return; } if (mode !== 'fight') return; if (d.fight === 'settings') return void settingsFrom('fight');
   if (against === 'set') { guest.classList.remove('on'); last = performance.now(); if (d.fight === 'won') return void ending(); return void boss(); }
   if (d.fight === 'lost') { guest.classList.remove('on'); last = performance.now(); crt.snow.value = 1; return void newRun(1); }      // Play Again was pressed (fallen.js): a new run; what he has found stays in the gallery
-  const e = against; carry(d.things); state.battle = null; state.mode = 'map'; state.goal = null; state.hero.path = []; commands.length = 0;
+  const e = against; carry([...aside, ...d.things]); aside = []; state.battle = null; state.mode = 'map'; state.goal = null; state.hero.path = []; commands.length = 0;
   state.enemies = state.enemies.filter((q) => q !== e); setHp(d.hp); near = null; show(['me-proud', 900], ['me']); if (d.taken) { const p = pocket(d.taken); later.push({ s: 0.4, f() { p.hop = 1; sounds.play('pick', d.taken); } }); }      // what he took of him is in the pocket (rules.js, spoils)
   if (d.time) { run.left += d.time; later.push({ s: 0.5, f() { clockJump = 2; sounds.play('time'); } }); }
   guest.classList.remove('on'); last = performance.now(); mode = 'walk'; aim(0); await blizzard(1, 0);
@@ -361,7 +365,7 @@ const go = (p) => { const c = camps.find((q) => q.place === p), t = world.start,
 function effect(k) { look.fx = k; crt.use(k); document.querySelectorAll('.lab button').forEach((b) => { if (crt.FX[b.dataset.k]) b.classList.toggle('on', b.dataset.k === k); }); }
 // a page by itself, without walking there: ?at=gallery (with all nine), ?at=nine, ?at=boss, ?at=end
 const LATER = { async gallery() { await toPage('gallery'); }, async settings() { await toPage('settings'); }, nine() { run.n = MAPS.length - 1; run.shots.forEach((s) => s.fill(true)); finish(); }, boss() { mode = 'snow'; crt.snow.value = 1; boss(); }, end() { run.spent ||= 272; ending(); } };
-if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const p of NAMES) b(p, { garden: 'THE GARDEN', gate: 'THE GRAVEYARD', clocks: 'THE CLOCKS', hollow: 'THE HOLLOW' }[p], () => { if (mode === 'walk') go(p); }); lab.append(document.createElement('hr')); for (const [k, t] of [['nine', 'ALL NINE PICTURES'], ['boss', 'THE LAST FIGHT'], ['end', 'THE GAME IS WON']]) b(k, t, () => { if (mode === 'walk') LATER[k](); }); lab.append(document.createElement('hr')); for (const [k, t] of [['crt', 'PS1 ON AN OLD TV'], ['ps1', 'PS1'], ['soft', 'SOFT LINE']]) b(k, t, () => effect(k)); switches(lab, [posters]); document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i); }
-effect(crt.FX[Q.get('fx')] ? Q.get('fx') : 'crt'); if (PLACES[Q.get('at')]) go(Q.get('at')); const kept = sessionStorage.getItem(KEPT); if (kept) { sessionStorage.removeItem(KEPT); const hash = location.hash; history.replaceState(null, '', location.pathname + location.search); await resume(JSON.parse(kept), hash === '#settings'); } else if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); await toPage('settings'); } else if (LATER[Q.get('at')]) LATER[Q.get('at')](); else if (!Q.has('at')) await firstPage(); crt.snow.value = 0;      // ?at=walk: straight into a run
+if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const p of NAMES) b(p, { garden: 'THE GARDEN', gate: 'THE GRAVEYARD', clocks: 'THE CLOCKS', hollow: 'THE HOLLOW' }[p], () => { if (mode === 'walk') go(p); }); lab.append(document.createElement('hr')); for (const [k, t] of [['nine', 'ALL NINE PICTURES'], ['boss', 'THE LAST FIGHT'], ['end', 'THE GAME IS WON']]) b(k, t, () => { if (mode === 'walk') LATER[k](); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => effect(k)); switches(lab, [posters]); document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i); }
+effect(chosenFx(Q.get('fx'))); if (PLACES[Q.get('at')]) go(Q.get('at')); const kept = sessionStorage.getItem(KEPT); if (kept) { sessionStorage.removeItem(KEPT); const hash = location.hash; history.replaceState(null, '', location.pathname + location.search); await resume(JSON.parse(kept), hash === '#settings'); } else if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); await toPage('settings'); } else if (LATER[Q.get('at')]) LATER[Q.get('at')](); else if (!Q.has('at')) await firstPage(); crt.snow.value = 0;      // ?at=walk: straight into a run
 window.map = { ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
 requestAnimationFrame(frame); setTimeout(loadGuest, 2500); window.sketchReady = true; document.querySelector('.wait')?.remove(); window.clipStep = () => {};

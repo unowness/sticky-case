@@ -79,6 +79,14 @@ function makeLook(roles, where) {
     for (let i = 0; i < from.length; i++) { const f = from[i], d = (k[0] - f[0]) ** 2 + (k[1] - f[1]) ** 2 + (k[2] - f[2]) ** 2, q = 1 / (d + 2e-4) ** 2.6; w += q; for (let c = 0; c < 3; c++) s[c] += to[i][c] * q; } return lut[n] = Math.round(s[0] / w) << 16 | Math.round(s[1] / w) << 8 | Math.round(s[2] / w); };
 }
 function repaint(d, W, look, [x, y, w, h]) { for (let j = y; j < y + h; j++) for (let i = x, k = (j * W + x) * 4; i < x + w; i++, k += 4) if (d[k + 3]) { const c = look(d[k], d[k + 1], d[k + 2]); d[k] = c >> 16; d[k + 1] = c >> 8 & 255; d[k + 2] = c & 255; } }
+// A foe's sheet lifted into the gamma here, as the material would do it while drawing (cel.js), so that more can be baked over it (glue.js).
+// The material swaps the roles after the card has shrunk the sheet to the screen, so a thin light (teeth between dark gaps) snaps to a light role;
+// swapped first and shrunk after, it would come out greyer. So the sheet is shrunk to `wide` pixels first, as the screen shows it.
+export function lift(t, roles, wide) {
+  const img = t.image, W = wide && img.width > wide ? Math.round(wide) : img.width, H = Math.round(img.height * W / img.width), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, W, H);
+  const px = x.getImageData(0, 0, W, H); repaint(px.data, W, makeLook(roles), [0, 0, W, H]); x.putImageData(px, 0, 0); t.image = c; t.needsUpdate = true; return t;
+}
 let atlas = null;
 export async function dye(t, path) {
   const n = path.split('/').at(-1), many = n === 'props.webp' || n === 'foes.webp', one = many ? null : tableOf(path); if (!many && !one) return t;

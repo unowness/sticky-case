@@ -8,6 +8,9 @@ import { makeTv } from './tv.js';
 import { makePattern } from './patterns.js';
 import { makeFlakes } from './flakes.js';
 import { makeFire } from './fire.js';
+import { glue } from './glue.js';
+import { lift } from './dye.js';
+import { FINE } from './crt.js';
 
 const SKY = await (await fetch(new URL('art/sky.json', import.meta.url))).json(), endless = (t) => { t.wrapS = THREE.MirroredRepeatWrapping; return t; };      // where the moon and the horizon lie in each sky (cut_sky.py)
 
@@ -39,11 +42,20 @@ export async function makeStage(W, H, first, mirror) {
     const roles = f.lift ? f.lift.map(([from, to]) => [from, () => to]) : FOE, [x, y, w, h] = s.strike.box, strike = await load(s.strike.cel);
     boards[id] = { strike: { maps: { strike }, roles, x, y, w, h }, sky: { maps: { sky: endless(sky) }, roles: [], x: W / 2 - 310, y: -6, w: 620, h: 620 * ratio(sky) }, ...Object.fromEntries(Object.entries({ low: endless(low), moon, far }).map(([n, map]) => { const [x, y, w, h] = SKY[s.place][n], sh = 620 * ratio(sky); if (n === 'moon') { const [mx, my, mk] = FRAME.moon, mw = w * 620 * mk, mh = h * sh * mk; return [n, { maps: { [n]: map }, roles: [], x: W / 2 - 310 + (x + w / 2) * 620 - mw / 2 + mx, y: -6 + (y + h / 2) * sh - mh / 2 + my, w: mw, h: mh }]; } return [n, { maps: { [n]: map }, roles: [], x: W / 2 - 310 + x * 620, y: -6 + (y + (n === 'low' ? 0.47 : 0)) * sh, w: w * 620, h: h * sh }]; })), ground: { maps: { ground }, roles: [], x: s.ground[0], y: H + 10 - gh, w: s.ground[1], h: gh },
       foe: { maps: { wait, hit }, roles, x: FEET[0] + f.dx - f.feet[0] * fw, y: FEET[1] + f.dy - (s.up || 0) - f.feet[1] * f.h, w: fw, h: f.h } };
+    // one shadow and the moon's light baked into his sheets (glue.js), lifted into the gamma first, so the material passes them as they are; the last fight hides this board.
+    // The material swaps the roles after the card has shrunk the sheet to the stage, so each is lifted at the size the stage is drawn at (crt.js: always FINE)
+    if (!s.boss) { const b = boards[id], to = [b.moon.x + b.moon.w / 2, b.moon.y + b.moon.h / 2];
+      for (const bd of [b.foe, b.strike]) { const o = { pts: bd.w, from: [bd.x + bd.w / 2, bd.y + bd.h / 2], to, place: s.place };
+        for (const t of Object.values(bd.maps)) await glue(lift(t, bd.roles, bd.w * FINE), o);
+        bd.roles = []; } }
   }));
   // the last fight has no place, only patterns
   const pattern = makePattern(W, H), nowhere = pattern.mesh; nowhere.visible = false; scene.add(nowhere);
   const under = new THREE.Mesh(new THREE.CircleGeometry(1, 26), new THREE.MeshBasicMaterial({ color: '#0c0a12', transparent: true, opacity: 0.6, depthTest: false, side: THREE.DoubleSide })); under.position.set(SET.at[0] - 4, -SET.foot, 0); under.renderOrder = 5.5; under.visible = false; scene.add(under);
   const c = (n) => `${CEL}${n}.webp`, B = boards[first];
+  // the sleuth's sheets with one shadow and the moon's light baked in (glue.js); `box`: left, top, width on the screen
+  const moonAt = [B.moon.x + B.moon.w / 2, B.moon.y + B.moon.h / 2], sheets = async (files, [x, y, w]) => { const out = {};
+    for (const [k, f] of Object.entries(files)) { const t = await load(f), h = w * t.image.height / t.image.width; out[k] = await glue(t, { pts: w, from: [x + w / 2, y + h / 2], to: moonAt }); } return out; };
   const sky = await layer(B.sky.maps, [], 0.12, 0, 0, 586, { wind: 3 }), low = await layer(B.low.maps, [], 0.12, 0, 0, 586, { wind: 3 }), moon = await layer(B.moon.maps, [], 0.09, 0, 0, 160), far = await layer(B.far.maps, [], 0.12, 0, 0, 586); low.g.visible = false;
   // the impact frame: the place is gone, the cels stand on a bare crooked sheet
   const blank = new THREE.Group(), p1 = new THREE.MeshBasicMaterial({ depthTest: false, side: THREE.DoubleSide }), p2 = p1.clone(), sheet = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), p1); sheet.position.set(W / 2, -H / 2, 0); sheet.renderOrder = order++;
@@ -53,15 +65,15 @@ export async function makeStage(W, H, first, mirror) {
   const spot = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ depthTest: false, side: THREE.DoubleSide })); spot.scale.set(86, 11, 1); spot.renderOrder = order++; ground.g.add(spot);      // the dark he stands in
   const foe = await layer(B.foe.maps, FOE, 0.62, 0, 0, 240, { shadow: true, boil: 1.8, flap: 2.4 });
   // all the cels of the sleuth are one board: the near boot never moves between them
-  const hero = await layer(Object.fromEntries(['aim', 'empty', 'recoil', 'windup', 'throw', 'struck', 'down'].map((n) => [n, `art/sleuth-${n}.webp`])), [], 1, ...HERO, { boil: 1.4, flap: 3, coat: 1 });
+  const hero = await layer(await sheets(Object.fromEntries(['aim', 'empty', 'recoil', 'windup', 'throw', 'struck', 'down'].map((n) => [n, `art/sleuth-${n}.webp`])), HERO), [], 1, ...HERO, { boil: 1.4, flap: 3, coat: 1 });
   for (const m of hero.mats) m.uniforms.plate.value.set(...HEEL.plate);
   const flash = new THREE.Group(), ray = (r) => new THREE.ShapeGeometry(new THREE.Shape(Array.from({ length: 8 }, (_, k) => { const a = k / 8 * Math.PI * 2, q = k % 2 ? r * 0.17 : k % 4 ? r * 0.66 : r; return new THREE.Vector2(Math.sin(a) * q, Math.cos(a) * q); }))); for (const [r, c] of [[34, '#0b0a14'], [26, '#ffffff']]) { const m = new THREE.Mesh(ray(r), new THREE.MeshBasicMaterial({ color: c, transparent: true, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = order++; flash.add(m); }
   flash.position.set(HEEL.flash[0] - hero.x, hero.y - HEEL.flash[1], 0); flash.visible = false; hero.g.add(flash);
   const fire = makeFire(scene, order); order += 3;
   // a foe's own drawing of his blow, over the sleuth
-  const blow = await layer(B.strike.maps, FOE, 1, 0, 0, 240, { boil: 1.8, flap: 2 }), hat = await layer({ hat: HAT.cel }, [], 1, HAT.box[0], HAT.box[1], HAT.box[2]); hat.g.visible = blow.g.visible = false;
+  const blow = await layer(B.strike.maps, FOE, 1, 0, 0, 240, { boil: 1.8, flap: 2 }), hat = await layer(await sheets({ hat: HAT.cel }, HAT.box), [], 1, HAT.box[0], HAT.box[1], HAT.box[2]); hat.g.visible = blow.g.visible = false;
   // the sleuth turned to us, and the revolver that spins on his finger
-  const cool = await layer(COOL.cels, [], 1, ...COOL.box, { boil: 1.2, flap: 3, coat: 1 }), gun = await layer({ gun: COOL.gun }, [], 1, ...COOL.hand, { middle: true }); cool.g.visible = gun.g.visible = false;
+  const cool = await layer(await sheets(COOL.cels, COOL.box), [], 1, ...COOL.box, { boil: 1.2, flap: 3, coat: 1 }), gun = await layer({ gun: COOL.gun }, [], 1, ...COOL.hand, { middle: true }); cool.g.visible = gun.g.visible = false;
   const flakes = makeFlakes(scene, order++);
   order += 4; const air = new THREE.Group(); scene.add(air);
   const dartMap = await load('art/dart.webp'), dartMat = paintable(dartMap, DART); paints.push(dartMat);

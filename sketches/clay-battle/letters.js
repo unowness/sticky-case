@@ -6,6 +6,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { G } from './type.js';
 import { bob } from './float.js';
 import { GAMMA } from './gamma.js';
+import { CLEAN } from './crt.js';
 
 // ---------- the paints ----------
 const names = ['face', 'low', 'rim'], DYE = Object.fromEntries([...names, 'ink', 'spent', 'rest'].map((n) => [n, new THREE.Color()]));
@@ -62,7 +63,8 @@ export function makeSpark(order) { const g = new THREE.Group(), a = new THREE.Me
 // TALLEST, then narrower, down to NARROW, never lower. A shorter word stands by `align`: -1 at the start of the line, 0 in its middle, 1 at the end. `burst`: how much too large a letter
 // lands. `close`: how near letters stand. `air`: how much it floats (float.js). `glow`: seconds between two lights that run over it, 0 for none. `land(k)`: a letter has come down.
 // `ui` is whatever has a `root` to hang them in, points with y down as minus.
-export function makeWord(ui, text, { from, to, cap, tall: least = FORM, align = 0, each = 55, order = 60, burst = 1.7, close = 1, high = 80, glow = 2.6, land = null, most = TALLEST, lay = null, air = 1 }) {
+// `clean`: a word that is read or pressed: drawn on the glass after the screen's filter (crt.js, CLEAN), never pixelated nor lined
+export function makeWord(ui, text, { from, to, cap, tall: least = FORM, align = 0, each = 55, order = 60, burst = 1.7, close = 1, high = 80, glow = 2.6, land = null, most = TALLEST, lay = null, air = 1, clean = false }) {
   const root = new THREE.Group(); root.name = text; root.visible = false; ui.root.add(root); const chars = [...text], line = to[0] - from[0], { at, wide } = row(chars, close);
   const tall = Math.max(least, Math.min(most, cap * wide / line)), fit = cap / tall, sx = Math.max(NARROW, Math.min(1, line / (wide * fit))), x0 = from[0] + (line - wide * fit * sx) * (align + 1) / 2, all = [];
   chars.forEach((c, k) => {
@@ -70,6 +72,7 @@ export function makeWord(ui, text, { from, to, cap, tall: least = FORM, align = 
     all.push({ g, mat: g.material, k, s: fit, w: G[c].w * fit * sx, h: cap, x, y: from[1] + (to[1] - from[1]) * u - cap / 2, lean: k % 2 ? -LEAN : LEAN, down: false });
   });
   const sparks = [0, 1, 2].map(() => { const g = makeSpark(order + 0.6); root.add(g); return { g, l: null, t: 9 }; });
+  if (clean) root.traverse((o) => o.layers.set(CLEAN));
   let t = -1, off = Infinity, light = 9, lit = 0; const first = all[0], last = all.at(-1), left0 = first.x - first.w, right0 = last.x + last.w + last.h, RUN = 0.62;
   const hub = [(from[0] + to[0]) / 2, cap / 2 - (from[1] + to[1]) / 2]; let big = 1, bigTo = 1;
   return { root, letters: all, length: all.length * each, box: { x0: first.x - first.w / 2, x1: last.x + last.w / 2 }, get on() { return t >= 0; }, get going() { return off < Infinity; },

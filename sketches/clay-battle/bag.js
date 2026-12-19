@@ -10,31 +10,49 @@ import { bob } from './float.js';
 import { FRAME } from './frames.js';
 
 export const WAITING = FRAME.wait.length;
+// Or the waiting things circle the thing in the hand on a ring seen in perspective (the owner, 2026-12-19: «предметы … как орбита разложить», asked:
+// «Вокруг камня, в перспективе», «Медленно кружат»): in front of it larger and over it, behind it smaller and half hidden; the one in front at the moment
+// of a throw goes into the hand. The tilted ring is the default since he took it («всё нравится», 2026-12-19); ?queue=ring the level one,
+// ?queue=rows the fixed places of FRAME.wait. `at`: the ring's middle from the hand's, pt; `a`, `b`: its half widths;
+// `tilt`: radians; `near`, `far`: sizes in front and behind; `z`: how far before and behind the hand, pt; `speed`: radians a second.
+export const ORBIT = {
+  orbit: { at: [-10, 0], a: 62, b: 42, tilt: -0.5, near: 1, far: 0.6, z: [90, -80], speed: 0.3 },
+  ring: { at: [-12, 2], a: 56, b: 36, tilt: 0, near: 1, far: 0.6, z: [90, -80], speed: 0.3 },
+};
+const TAU = Math.PI * 2, round = (v) => v - TAU * Math.round(v / TAU);
 const HALF = FRAME.hand[2] / 26, BIG = { stone: HALF, flask: HALF * 0.81, skull: HALF * 0.93, clock: HALF * 0.84, coffee: HALF * 0.89 }, SMALL = 0.72, DEEP = -110;      // HALF: a stone as wide as its place (things.js draws it 26 points from the middle to the edge); `DEEP`: behind the drum
 
 // `at`: the middle of the thing in the hand; `wait`: where the next ones lie, and how large; `side` -1 for a right hand
-export function makeBag(ui, [cx, cy], wait, side) {
+// `orbit`: an entry of ORBIT, or none for the fixed places of `wait`
+export function makeBag(ui, [cx, cy], wait, side, orbit = null) {
   const colours = clayColours(PALETTES.night.ui); let list = [], made = 0;
   const slot = (k) => (k ? wait[k - 1] : [cx, cy, 1]);
-  const item = (kind) => { const g = new THREE.Group(), turn = makeThing(kind, colours); g.add(turn); g.visible = false; ui.root.add(g); return { kind, g, turn, x: 0, y: 0, s: 0, no: ++made }; };
+  const item = (kind) => { const g = new THREE.Group(), turn = makeThing(kind, colours); g.add(turn); g.visible = false; ui.root.add(g); return { kind, g, turn, x: 0, y: 0, s: 0, lie: 0, no: ++made }; };
   // the tag: a small red heart and what it gives, under the thing in the hand, clear of those that wait
   const tag = new THREE.Group(), says = {}; tag.visible = false; ui.root.add(tag); { const h = ui.heart.children[0].clone(); h.scale.setScalar(0.62); h.position.set(-15, 0, 0); tag.add(h); for (const kind of Object.keys(THINGS)) if (THINGS[kind].drink) { const n = says[kind] = figure(`+${THINGS[kind].drink}`, SIZE.print, { face: ui.M.face, rim: ui.M.ink, align: -1 }); n.position.x = -4; tag.add(n); } }
-  return { slot, tag, kinds: () => list.map((t) => t.kind), get first() { return list[0]; }, get size() { return list.length; },
+  // a place on the ring: where, how near (1 in front, -1 behind)
+  const ring = (th) => { const o = orbit, lx = o.a * Math.cos(th), ly = o.b * Math.sin(th), c = Math.cos(o.tilt), s = Math.sin(o.tilt); return [cx - side * (o.at[0] + lx * c - ly * s), cy + o.at[1] + lx * s + ly * c, Math.sin(th)]; };
+  return { slot, tag, orbit, kinds: () => list.map((t) => t.kind), get first() { return list[0]; }, get size() { return list.length; },
+    where: (k) => (list[k] && k <= WAITING ? [list[k].x, list[k].y, orbit ? Math.sin(list[k].th ?? 0) : 1] : null),
     fill(kinds) { for (const t of list) ui.root.remove(t.g); list = kinds.map(item); },
-    take() { return list.shift(); },                                                        // out of the hand, into the air
+    take() { const t = list.shift(); if (orbit && list.length > 1) { let j = 0; list.forEach((q, i) => { if (i < WAITING && Math.sin(q.th ?? 0) > Math.sin(list[j].th ?? 0)) j = i; }); [list[0], list[j]] = [list[j], list[0]]; } return t; },      // out of the hand, into the air; on the ring the one in front comes next
     drop(t) { ui.root.remove(t.g); },
-    choose(k) { if (!list[k]) return false; [list[0], list[k]] = [list[k], list[0]]; return true; },
+    choose(k) { if (!list[k]) return false; const th = list[k].th; [list[0], list[k]] = [list[k], list[0]]; list[k].th = th; return true; },      // the one that was in the hand takes its place on the ring
     // `thirst`: he is not whole, so drinking is of use
     // `back`: how far the finger has carried the thing in the hand; `away`: 0 here, 1 under the edge of the screen
     frame(dt, back, held, away, beat, thirst) {
-      const at = list[0], eye = ui.camera.position, far = 1 - DEEP / eye.z, drink = thirst && !held && at && THINGS[at.kind].drink; tag.visible = !!drink && away < 0.05; if (drink) { for (const k in says) says[k].visible = k === at.kind; tag.position.set(cx, -(cy + FRAME.hand[2] + 12), 70); tag.rotation.z = Math.sin(beat * 1.6) * 0.05; }
-      const go = 1 - Math.exp(-dt * 13);
+      const at = list[0], eye = ui.camera.position, drink = thirst && !held && at && THINGS[at.kind].drink; tag.visible = !!drink && away < 0.05; if (drink) { for (const k in says) says[k].visible = k === at.kind; tag.position.set(cx, -(cy + FRAME.hand[2] + 12), 70); tag.rotation.z = Math.sin(beat * 1.6) * 0.05; }
+      const go = 1 - Math.exp(-dt * 13), glide = 1 - Math.exp(-dt * 4), circling = list.slice(1, WAITING + 1).length;
       list.forEach((t, k) => {
-        const seen = k <= WAITING, deep = k >= WAITING, [x, y, large] = slot(Math.min(k, WAITING)), size = !seen ? 0 : k ? SMALL * large : BIG[t.kind], b = bob(`thing${t.no}`, held && !k ? 0 : 1); if (!t.s && !t.g.visible) [t.x, t.y] = [x, y];
-        t.x += (x - t.x) * go; t.y += (y - t.y) * go; t.s += (size - t.s) * go; t.g.visible = t.s > 0.02; const hand = k ? [0, 0] : back;
-        t.g.position.set(t.x + hand[0] + b.x, -(t.y + hand[1]) + b.y - away * 260, deep ? DEEP : k ? 20 : held ? 60 : 30); if (deep) { t.g.position.x += (t.g.position.x - eye.x) * (far - 1); t.g.position.y += (t.g.position.y - eye.y) * (far - 1); }      // farther from the eye, and yet seen where it was put
+        const seen = k <= WAITING, deep = !orbit && k >= WAITING;
+        let [x, y, large, z, tilt = 0] = slot(Math.min(k, WAITING)), behind = deep || (k > 0 && z !== undefined);
+        if (orbit && k) { if (!seen) [x, y, large, z, behind] = [cx, cy, 0, orbit.z[1], true]; else { const want = beat * orbit.speed + (k - 1) * TAU / circling; if (t.th === undefined) t.th = want; t.th += round(want - t.th) * glide; const [ox, oy, d] = ring(t.th), n = (d + 1) / 2; [x, y, large, z, tilt, behind] = [ox, oy, orbit.far + (orbit.near - orbit.far) * n, orbit.z[1] + (orbit.z[0] - orbit.z[1]) * n, 0.25, true]; } }
+        const size = !seen && !orbit ? 0 : k ? SMALL * large : BIG[t.kind], b = bob(`thing${t.no}`, held && !k ? 0 : 1); if (!t.s && !t.g.visible) [t.x, t.y] = [x, y];
+        t.x += (x - t.x) * go; t.y += (y - t.y) * go; t.s += (size - t.s) * go; t.lie += ((k ? tilt : 0) - t.lie) * go; t.g.visible = t.s > 0.02; const hand = k ? [0, 0] : back;
+        const zz = deep ? DEEP : k ? (z ?? 20) : held ? 60 : 30;
+        const f = 1 - zz / eye.z; t.g.position.set(t.x + hand[0] + b.x, -(t.y + hand[1]) + b.y - away * 260, zz); if (behind) { t.g.position.x += (t.g.position.x - eye.x) * (f - 1); t.g.position.y += (t.g.position.y - eye.y) * (f - 1); }      // farther from the eye, and yet seen where it was put
         t.g.rotation.z = b.turn * 2; t.g.scale.setScalar(Math.max(0.001, t.s));
-        t.turn.rotation.set(0.1 + hand[1] * 0.006, -0.2 + hand[0] * 0.006 + Math.sin(beat * 0.7 + k) * 0.12, 0.1 + (k ? Math.sin(beat * 0.9 + k * 2) * 0.08 : 0));
+        t.turn.rotation.set(0.1 + t.lie + hand[1] * 0.006, -0.2 + hand[0] * 0.006 + Math.sin(beat * 0.7 + k) * 0.12, 0.1 + (k ? Math.sin(beat * 0.9 + k * 2) * 0.08 : 0));
       });
     } };
 }
