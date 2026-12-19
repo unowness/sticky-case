@@ -206,7 +206,7 @@ async function toPage(name) { if (away && name === 'menu') return void backToPla
 async function repaint(id) { choose('gamma', id); if (away) keep(); await wait(380); mode = 'snow'; sounds.play('static'); await blizzard(0, 1); const u = new URL(location.href); for (const k of ['gamma', 'mirror', 'at']) u.searchParams.delete(k); u.hash = 'settings'; history.replaceState(null, '', u); location.reload(); }
 // Settings from the television, in the middle of a run (the owner, 2026-12-18: «и настройки добавь по тапу в телек»): the run waits; Back goes back to it. A new hand or new colours
 // need the page read again: the run is kept for that moment (sessionStorage), and he comes back at the gate of the same map with the time, the health and the things he had when he left.
-const KEPT = 'stone-forest.run'; let away = null;
+const KEPT = 'sticky-case.run'; let away = null;
 const tvB = document.createElement('button'); tvB.setAttribute('aria-label', 'Settings'); Object.assign(tvB.style, { left: `${AT.tv[0]}px`, top: `${AT.tv[1]}px`, width: `${AT.tv[2]}px`, height: `${AT.tv[3]}px` }); tvB.onclick = () => { if (mode === 'walk') settingsFrom('walk'); }; phone.append(tvB);
 async function settingsFrom(from) { away = { from, going: run.going }; run.going = false; want = null; mode = 'snow'; sounds.play('menu'); sounds.play('static'); await blizzard(0, 1); if (from === 'fight') guest.classList.remove('on'); dyeWords(PALETTES.night); await menu.to('settings'); mode = 'settings'; await blizzard(1, 0); }
 async function backToPlay() {
@@ -284,8 +284,9 @@ function rules(dt) {
   acc += dt; while (acc >= STEP && mode === 'walk') {
     acc -= STEP; const h = state.hero; if (bend > 0) { bend -= STEP; state.t += STEP; h.px = h.x; h.pz = h.z; continue; }
     step(state, world, commands.splice(0), STEP, T);
+    // the fight is read from the world's state, not only from its one event: a foe that caught him while the picture flew to its pocket (the step of the 'photo' branch, at the top of rules) left an event nobody read, and he stood beside it for ever (2026-12-18 «Зависает перед дракой иногда»)
+    if (state.mode === 'battle') return void caught(state.enemies.find((q) => q.camp === state.battle.camp));
     for (const e of state.events) {
-      if (e.type === 'battleStart') return void caught(state.enemies.find((q) => q.camp === state.battle.camp));
       if (e.type === 'poiOpen') return void shoot(world.crystals.findIndex((q) => q.id === e.id));
     }
     if (want) { const d = Math.hypot(want.x - h.x, want.z - h.z); if (d < 0.85) pick(want); else if (!h.path.length && !h.moving && !commands.length) want = null; }
