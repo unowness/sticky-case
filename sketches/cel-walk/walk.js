@@ -39,11 +39,13 @@ import { makeMenu } from './menu.js';
 import { makeHero } from './hero.js';
 import { makeSigns } from './signs.js';
 import { TOP as OFFER, makePick } from './pick.js';
+import { makeBack } from './back.js';
+import { makeJuice } from './juice.js';
 import { makeTouch } from './touch.js';
 import { ICON, even, makeHealth } from './column.js';
 import { typed } from './photo.js';
 import { COLUMN, kitArt, makeKit } from '../clay-battle/kit.js';
-import { IDS, LAST, PICKS, SAYS as KIT_SAYS, offer, rulesOf } from '../clay-battle/trinkets.js';
+import { IDS, LAST, PICKS, SAYS as KIT_SAYS, by, offer, rulesOf } from '../clay-battle/trinkets.js';
 
 THREE.ColorManagement.enabled = false;
 const Q = new URLSearchParams(location.search), W = 393, H = 852, wide = FRAMED, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -102,9 +104,13 @@ const carry = (kinds) => {
 let hp = FULL; const health = makeHealth(ui); ui.setHp(hp); health.set(hp);
 // The trinkets of this run (../clay-battle/trinkets.js, the roguelike's first step, 2026-12-19): the column under his heart, the offer of three at the gate of every map and before the
 // last fight. `?rogue=0`: the run as it was, with none; `?kit=monocle,star`: a run that begins with these.
-const ROGUE = Q.get('rogue') !== '0', kitArtwork = await kitArt(), kit = makeKit(ui, even(kitArtwork, COLUMN.size)), kitPick = makePick(ui, phone, kitArtwork, { give: (b) => touch.give(b) });
+const ROGUE = Q.get('rogue') !== '0', kitArtwork = await kitArt(), kit = makeKit(ui, even(kitArtwork, COLUMN.size)), stillness = calm || Q.has('still');
+// the sky behind the offer (back.js) and how the offer answers (juice.js)
+const backdrop = await makeBack({ over, W, H, held: stillness, places: NAMES }), juice = makeJuice({ ui, over, held: stillness }), kitPick = makePick(ui, phone, kitArtwork, { give: (b) => touch.give(b), juice, back: backdrop });
 let worn = ROGUE ? (Q.get('kit') || '').split(',').filter((id) => IDS.includes(id)) : [], gated = -1, used = []; kit.set(worn);      // `used`: what works once a run and has worked (the coin)
 const kitRules = () => rulesOf(worn);
+// a trinket heals him on the map (the bag, the camera, the socks): the number by the heart, and who did it jumps
+function mends(v, field) { const n = Math.min(v, FULL - hp); if (n <= 0) return; setHp(hp + n); kit.flash(by(worn, field)); const g = gains[n - 1]; if (g) { g.start(); later.push({ s: 0.9, f: () => g.stop() }); } }
 // A tap on a trinket of the column: its name and its rule, typed on a card of the dark clay of the television's glass frame (tvDark, dark in every colouring), beside the one that is pressed. Laid on the map
 // the letters read at 1.2 : 1 on the pale path, and the interface's shadow drew each line twice (frame-critic, 2026-12-19).
 const kitTell = { g: null, left: 0 }; function tellKit(id, k) {
@@ -139,17 +145,19 @@ function settle(again) {
 
 // What the shoes-kind trinkets do to a map: the pace (the time of the map was reckoned at his own pace before it), and nobody gives chase. Every time a map is laid, again too.
 // The pace from the map's plain one, kept once (`land.walk`): T is land.T, and settle and the gate both call this (it made 1.25 into 1.56, the line-editor, 2026-12-19)
-function shoes() { const k = kitRules(); land.walk ??= T.hero.speed; wake.stride = T.hero.speed = land.walk * k.pace; if (k.hidden) T.enemies.aggroRadius = 0; }
+function shoes() { const k = kitRules(); land.walk ??= T.hero.speed; wake.stride = T.hero.speed = land.walk * k.pace; land.hear ??= T.enemies.aggroRadius; T.enemies.aggroRadius = k.hidden ? 0 : land.hear * k.loud; T.enemies.blind = !!k.sneak; land.stroll = k.stroll; strolled = 0; }
+let strolled = 0;      // seconds on foot since the socks healed him last
 // Once a map, at its gate, after the pick: the seconds of the wind-up key and the lunchbox's coffee; what he has then is what he has if the time runs out.
-function gate() { const k = kitRules(); shoes(); if (gated === run.n) return; gated = run.n; if (k.wind) { run.left += k.wind; run.entry += k.wind; clockJump = 1.5; kit.flash('key'); } if (k.lunch) { carry([...bag, k.lunch]); const q = pockets.find((p) => p.kind === k.lunch); if (q) q.hop = 1; kit.flash('lunch'); } bagWas = [...bag]; hpWas = hp; }
-// One of three, at the gate of a map or before the last fight (pick.js). The map stands under the dark of the place meanwhile; the clock waits for his first step anyway.
+function gate() { const k = kitRules(); shoes(); if (gated === run.n) return; gated = run.n; if (k.wind) { run.left += k.wind; run.entry += k.wind; clockJump = 1.5; kit.flash(by(worn, 'wind')); } if (k.lunch) { carry([...bag, k.lunch]); const q = pockets.find((p) => p.kind === k.lunch); if (q) q.hop = 1; kit.flash(by(worn, 'lunch')); } bagWas = [...bag]; hpWas = hp; }
+// One of three, at the gate of a map or before the last fight (pick.js). The map stands behind the sky of the place meanwhile; the clock waits for his first step anyway.
 async function pickTrinket() {
   if (!ROGUE || worn.length >= PICKS) return gate(); mode = 'pick'; want = null; const rnd = stream(run.seedOf(run.n) * 7 + worn.length, 'kit'), list = offer(worn, () => rnd.range(0, 1), run.last() && run.full() ? LAST : undefined); if (!list.length) { mode = 'walk'; return gate(); }
-  kitPick.paint(pal); show(['me-look', 1600], ['me']); const id = await kitPick.offer(list, sounds.play, (id) => [...kit.place(worn.length, id), COLUMN.size]); worn = [...worn, id]; kit.set(worn); kit.flash(id); show(['me-proud', 800], ['me']); mode = 'walk'; gate();
+  kitPick.paint(pal, place); show(['me-look', 1600], ['me']); const id = await kitPick.offer(list, sounds.play, (id) => [...kit.place(worn.length, id), COLUMN.size]); worn = [...worn, id]; kit.set(worn); kit.flash(id); juice.answer(worn, id, kit.place(worn.length - 1), { kit, play: sounds.play, later: (s, f) => later.push({ s, f }), heart: (v) => { hpJump = v; }, set: (v) => { jump = v; } }); mode = 'walk'; gate();
+  later.push({ s: stillness ? 0 : 0.17, f() { if (mode === 'walk') show(['me-proud', 800], ['me']); } });      // the set changes its channel when he has seen the thing caught, not over it
 }
 
 // ---------- two sheets that can cover the land: the crooked paper under a thing looked at, the bare sky under the album ----------
-const flatCam = new THREE.OrthographicCamera(0, W, 0, -H, -50, 50), paper = new THREE.Scene(), view = new THREE.Scene(), p1 = new THREE.MeshBasicMaterial(), p2 = new THREE.MeshBasicMaterial({ depthTest: false });
+const flatCam = new THREE.OrthographicCamera(0, W, 0, -H, -50, 50), paper = new THREE.Scene(), view = new THREE.Scene(), bare = new THREE.Scene(), p1 = new THREE.MeshBasicMaterial(), p2 = new THREE.MeshBasicMaterial({ depthTest: false });
 { const a = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), p1), b = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-20, -H * 0.62], [W + 20, -H * 0.5], [W + 20, -H - 20], [-20, -H - 20]].map(([x, y]) => new THREE.Vector2(x, y)))), p2); a.position.set(W / 2, -H / 2, -2); b.renderOrder = 1; paper.add(a, b); }
 // the sky of the fights with nothing under it (../clay-battle/cut_sky.py); it drifts
 const skies = {}; const airs = [0, 1].map((k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })); m.renderOrder = k; view.add(m); return m; });
@@ -194,7 +202,7 @@ function pick(t) {
 }
 function use(k) {
   const p = pockets[k]; if (mode !== 'walk') return back(); if (!p.n) return;
-  const kind = p.kind, { drink } = THINGS[kind]; if (drink && (hp < FULL || kind === 'coffee')) { const n = Math.min(drink * (kind === 'coffee' ? kitRules().coffee : 1), FULL - hp), g = gains[n - 1]; if (kind === 'coffee' && kitRules().coffee > 1) kit.flash('thermos'); carry(bag.toSpliced(bag.lastIndexOf(kind), 1)); p.hop = 1; if (kind === 'coffee') brew(QUICK.s); if (g) { setHp(hp + n); g.start(); later.push({ s: 0.9, f: () => g.stop() }); } sounds.play(kind === 'coffee' ? 'sip' : 'drink'); show(['me-drink', 1300], ['me']); return; }
+  const kind = p.kind, { drink } = THINGS[kind]; if (drink && (hp < FULL || kind === 'coffee')) { const n = Math.min(drink * (kind === 'coffee' ? kitRules().coffee : 1), FULL - hp), g = gains[n - 1]; if (kind === 'coffee' && kitRules().coffee > 1) kit.flash(by(worn, 'coffee')); carry(bag.toSpliced(bag.lastIndexOf(kind), 1)); p.hop = 1; if (kind === 'coffee') brew(QUICK.s); if (g) { setHp(hp + n); g.start(); later.push({ s: 0.9, f: () => g.stop() }); } sounds.play(kind === 'coffee' ? 'sip' : 'drink'); show(['me-drink', 1300], ['me']); return; }
   look.p = p; look.t = 0; look.turn = [0.25, -0.5]; mode = 'look'; commands.push({ type: 'tapGround', x: state.hero.x, z: state.hero.z });      // anything else is turned over before the eye
 }
 const look = { p: null, t: 0, turn: [0, 0] };
@@ -205,7 +213,7 @@ function back() { if (mode === 'look') { mode = 'walk'; look.p.hop = 0.6; look.p
 // large as the screen is wide. Put away, it flies to its slot and the rest comes back; the third one ends the map. A tap on one in its slot takes it out again to be looked at,
 // and the clock stands then too (the owner, 2026-12-17: «можно тапнуть фотку, чтобы заново ее открыть. Таймер останавливается»): `again`.
 const photo = { now: null, t: 0, off: 0, k: 0, again: false, hop: 0 };
-const apart = { x: 0, to: 0, tv: 0, dim: new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })), homes: [ui.hp, where, ...slots.map((q) => q.g), ui.blow, wake.g, ...pockets.map((p) => p.g)].map((g) => [g, g.position.x, g.position.y, g.position.y < -H / 2 ? -240 : 300]) };
+const apart = { x: 0, to: 0, tv: 0, dark: true, dim: new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })), homes: [ui.hp, where, ...slots.map((q) => q.g), ui.blow, wake.g, ...pockets.map((p) => p.g)].map((g) => [g, g.position.x, g.position.y, g.position.y < -H / 2 ? -240 : 300]) };
 apart.dim.position.set(W / 2, -H / 2, 0); apart.dim.renderOrder = 5; over.root.add(apart.dim);
 function shoot(k) {
   mode = 'photo'; const p = evidence(run.base(), k); p.g.position.z = 200; ui.root.add(p.g); Object.assign(photo, { now: p, t: 0, off: 0, k, again: false }); run.shot(k); saved.add(nameOf(run.base(), k)); sounds.play('photo'); show(['me-find']); white = 1;
@@ -216,14 +224,15 @@ function takeOut(k) {
 // a press that comes before the picture has arrived only shakes it: he may still be pressing his way to the crystal
 function putAway() { if (photo.off) return; if (photo.t < (photo.again ? 0.25 : 0.6)) { photo.hop = 1; return; } photo.off = 0.001; if (!photo.again) commands.push({ type: 'close' }); }
 function stored() {
-  const q = slots[photo.k]; ui.root.remove(photo.now.g); if (photo.again) { q.photo.g.visible = true; q.hop = 0.6; photo.now = null; sounds.play('card'); mode = 'walk'; return; } if (!q.photo) { q.photo = makePhoto(scenes[run.base()][photo.k]); q.photo.g.scale.setScalar(SLOT); q.photo.g.position.z = 3; q.g.add(q.photo.g); } q.hop = 1; photo.now = null; sounds.play('card'); show(['me-proud', 800], ['me']); mode = 'walk'; lamps[photo.k].g.visible = false; if (run.full()) finish();
+  const q = slots[photo.k]; ui.root.remove(photo.now.g); if (photo.again) { q.photo.g.visible = true; q.hop = 0.6; photo.now = null; sounds.play('card'); mode = 'walk'; return; } if (!q.photo) { q.photo = makePhoto(scenes[run.base()][photo.k]); q.photo.g.scale.setScalar(SLOT); q.photo.g.position.z = 3; q.g.add(q.photo.g); } q.hop = 1; photo.now = null; sounds.play('card'); show(['me-proud', 800], ['me']); mode = 'walk'; mends(kitRules().photo, 'photo'); lamps[photo.k].g.visible = false; if (run.full()) finish();
 }
 // all three: the evidence on the open sky, and the next map. After the last one the nine straighten themselves, go blank and come out again as one
 // portrait: the set that hung in the corner all the time. Then it is his turn (boss).
 let sheetOf = null;
 async function finish() {
   mode = 'snow'; run.going = false; await wait(300); sounds.play('static'); await blizzard(0, 1); await openSky(run.base()); sheetOf = { list: openAlbum(), t: 0, turn: Infinity }; banner.start(); mode = 'album'; album.tapped = false; dyeWords(PALETTES[PLACES[run.base()].pal]); blizzard(1, 0); await wait(1300); sounds.play('done'); cheer = DONE[run.n]; cheer.start();
-  const linger = async (n) => { for (let k = 0; k < n && !album.tapped; k++) await wait(60); album.tapped = false; };      // a press that came while the photographs were still falling counts await linger(run.last() ? 36 : 80);
+  const linger = async (n) => { for (let k = 0; k < n && !album.tapped; k++) await wait(60); album.tapped = false; };      // a press that came while the photographs were still falling counts
+  await linger(run.last() ? 36 : 80);
   if (run.last()) { cheer.hide(); cheer = null; sheetOf.turn = sheetOf.t; sounds.play('photo'); await wait(4300); sounds.play('crit'); cheer = DONE[3]; cheer.start(); await linger(60); } mode = 'snow'; sounds.play('static'); await blizzard(0, 1); album.visible = false; sheetOf = null; banner.hide(); cheer.hide(); cheer = null; dyeWords(pal); if (run.last()) return void lastPick();
   run.next(); settle(); show(['me']); mode = 'walk'; aim(0); await blizzard(1, 0); await pickTrinket();
 }
@@ -254,8 +263,8 @@ async function backToPlay() {
 }
 // Out of the run, to the first page: Quit Run in Settings, asked twice (menu.js). What he photographed stays in the gallery. A fight that was going on is taken off the screen with its page, and read anew for the next one.
 async function quit() { const { from } = away; away = null; kitPick.hide(); if (from === 'fight') { ready = false; guest.contentWindow.location.reload(); } state.enemies = []; state.battle = null; near = against = null; await toPage('menu'); }
-// the pick he had not made when the page was read anew: at the gate of a map, or before the last fight. The same three come, for they are drawn from the map's own number.
-const owing = () => (away?.from !== 'pick' ? away?.owed || '' : run.last() && run.full() ? 'last' : 'gate'), owed = (which) => (which === 'last' ? lastPick() : pickTrinket());
+// what he had not finished when the page was read anew: the last fight, which begins again, or a pick, at the gate of a map or before the last fight. The same three come, for they are drawn from the map's own number.
+const owing = () => (away?.from === 'fight' && against === 'set' ? 'boss' : away?.from !== 'pick' ? away?.owed || '' : run.last() && run.full() ? 'last' : 'gate'), owed = (which) => (which === 'boss' ? boss() : which === 'last' ? lastPick() : pickTrinket());
 const keep = () => sessionStorage.setItem(KEPT, JSON.stringify({ seed: run.seed, n: run.n, shots: run.shots, spent: run.spent, left: run.left, entry: run.entry, bag, hp, bagWas, hpWas, begun, worn, gated, used, owed: owing() }));
 async function resume(d, settings) {
   run = makeRun(d.seed); Object.assign(run, { n: d.n, shots: d.shots, spent: d.spent }); begun = d.begun; worn = d.worn || []; gated = d.gated ?? -1; used = d.used || []; kit.set(worn); await menu.to(''); dyeWords(pal); carry([...d.bag]); setHp(d.hp); settle();
@@ -281,14 +290,14 @@ async function blizzard(from, to) { if (calm) { crt.snow.value = to; await wait(
 async function fightReady() { loadGuest(); for (let n = 1; !ready; n++) { crt.t.value = Math.random() * 90; await wait(60); if (n % 333 === 0) guest.contentWindow.location.reload(); } }
 async function caught(e) {
   mode = 'snow'; want = null; against = e; loadGuest(); show(['foe-mad', 900]); sounds.play('static'); await blizzard(0, 1); await fightReady();
-  mode = 'fight'; guest.contentWindow.postMessage({ foe: e.place, hp, things: dealt(), map: run.n, kit: worn, spent: used }, location.origin); guest.classList.add('on'); guest.focus();
+  mode = 'fight'; guest.contentWindow.postMessage({ foe: e.place, hp, things: dealt(), map: run.n, kit: worn, spent: used, sneak: !e.chasing }, location.origin); guest.classList.add('on'); guest.focus();
 }
 addEventListener('message', async (m) => {
   if (m.source !== guest.contentWindow || m.origin !== location.origin) return; const d = m.data; if (d.fight === 'ready') { ready = true; return; } if (mode !== 'fight') return; if (d.fight === 'settings') return void settingsFrom('fight');
   if (d.spent) used = d.spent; if (against === 'set') { guest.classList.remove('on'); last = performance.now(); if (d.fight === 'won') return void ending(); return void boss(); }
   if (d.fight === 'lost') { guest.classList.remove('on'); last = performance.now(); crt.snow.value = 1; return void newRun(1); }      // Play Again was pressed (fallen.js): a new run; what he has found stays in the gallery
   const e = against; carry([...aside, ...d.things]); aside = []; used = d.spent || used; state.battle = null; state.mode = 'map'; state.goal = null; state.hero.path = []; commands.length = 0;
-  state.enemies = state.enemies.filter((q) => q !== e); setHp(d.hp); near = null; show(['me-proud', 900], ['me']); if (d.taken) { const p = pocket(d.taken); later.push({ s: 0.4, f() { p.hop = 1; sounds.play('pick', d.taken); } }); }      // what he took of him is in the pocket (rules.js, spoils)
+  state.enemies = state.enemies.filter((q) => q !== e); setHp(d.hp); near = null; show(['me-proud', 900], ['me']); later.push({ s: 0.5, f: () => mends(kitRules().mend, 'mend') }); if (d.taken) { const p = pocket(d.taken); later.push({ s: 0.4, f() { p.hop = 1; sounds.play('pick', d.taken); } }); }      // what he took of him is in the pocket (rules.js, spoils)
   if (d.time) { run.left += d.time; later.push({ s: 0.5, f() { clockJump = 2; sounds.play('time'); } }); }
   guest.classList.remove('on'); last = performance.now(); mode = 'walk'; aim(0); await blizzard(1, 0);
 });
@@ -332,6 +341,7 @@ function rules(dt) {
   for (const l of [...later]) if ((l.s -= dt) <= 0) { later.splice(later.indexOf(l), 1); l.f(); }
   if (mode !== 'walk') { acc = 0; if (mode === 'photo' && !photo.again) step(state, world, commands.splice(0), STEP, T); return; }
   const t = run.tick(dt); if (t === 'over') return void timeOut(); if (t === 'second' && run.left <= HURRY) { sounds.play('tick'); if (Math.ceil(run.left) === HURRY) show(['me']); }
+  if (land.stroll && run.going && state.hero.moving && (strolled += dt) >= land.stroll) { strolled = 0; mends(1, 'stroll'); }
   if (wake.left > 0 && run.going) { wake.left -= dt; if (wake.left <= 0) { brew(0); sounds.play('cold'); } }
   acc += dt; while (acc >= STEP && mode === 'walk') {
     acc -= STEP; const h = state.hero; if (bend > 0) { if (bend < 0.2 && commands.length) bend = 0; bend -= STEP; state.t += STEP; h.px = h.x; h.pz = h.z; continue; }
@@ -382,11 +392,11 @@ function hands(dt, now) {
   wake.x += ((wake.left > 0 ? 1 : 0) - wake.x) * (1 - Math.exp(-dt * 12)); wake.g.visible = wake.x > 0.03; wake.g.scale.setScalar(Math.max(0.001, wake.x)); if (wake.left > 0) wake.leaves.set(String(Math.ceil(wake.left)).padStart(2)); wake.leaves.frame(dt); wake.cup.rotation.set(0.15, -0.3, Math.sin(time * 9) * 0.1 * wake.x); alarm.rotation.set(0.1, -0.2, calm ? 0 : run.going && run.left <= HURRY ? Math.sin(now / 22) * 0.22 : Math.sin(alive * 1.3) * 0.05);
   where.visible = side < 0.3; { const g = 1 - 0.06 * (touch.give(tvB) || touch.give(menu.set)); ui.tv.scale.set(g * (1 + jump * 0.05), g * (1 - jump * 0.07), 1); } ui.knob.rotation.z += (knobTo - ui.knob.rotation.z) * (1 - Math.exp(-dt * 14)); ui.feelers.forEach((f, k) => { f.rotation.z = jump * 0.3 * Math.sin(now / 50 + k) + Math.sin(alive * 1.3 + k) * 0.05; });
   ui.hp.rotation.z = Math.sin(now / 24) * hpJump * 0.12; ui.hp.scale.setScalar(ICON.heart * (1 + hpJump * 0.2)); health.frame(dt, beat); if (!calm) ui.heartbeat(time); setClock(); ui.blow.rotation.z = Math.sin(now / 24) * clockJump * 0.1; ui.blow.scale.setScalar(1 + clockJump * 0.16);
-  slots.forEach((q, k) => { q.hop = ease(q.hop, dt, 4); q.g.rotation.z = (k - 1) * -0.04 + Math.sin(now / 30) * q.hop * 0.12; q.g.scale.setScalar((1 + q.hop * 0.35) * (1 - 0.12 * touch.give(q.b))); }); late.frame(dt, beat, calm ? 0 : 2); cheer?.frame(dt, beat, calm ? 0 : 1.2); banner.frame(dt, beat, 0); for (const k in signsOf) signsOf[k].frame(dt, beat, 0); for (const g of gains) g.frame(dt, beat, calm ? 0 : 1.2); menu.frame(dt, beat); fallen.frame(dt, beat); won.frame(dt, beat); kit.g.visible = !menu.on && ROGUE; kit.frame(dt); kitPick.frame(dt, beat); if (kitTell.g) { kitTell.left -= dt; kitTell.g.visible = kitTell.left > 0 && ['walk', 'pick'].includes(mode); if (kitTell.left <= 0) { ui.root.remove(kitTell.g); kitTell.g = null; } }
+  slots.forEach((q, k) => { q.hop = ease(q.hop, dt, 4); q.g.rotation.z = (k - 1) * -0.04 + Math.sin(now / 30) * q.hop * 0.12; q.g.scale.setScalar((1 + q.hop * 0.35) * (1 - 0.12 * touch.give(q.b))); }); late.frame(dt, beat, calm ? 0 : 2); cheer?.frame(dt, beat, calm ? 0 : 1.2); banner.frame(dt, beat, 0); for (const k in signsOf) signsOf[k].frame(dt, beat, 0); for (const g of gains) g.frame(dt, beat, calm ? 0 : 1.2); menu.frame(dt, beat); fallen.frame(dt, beat); won.frame(dt, beat); kit.g.visible = !menu.on && ROGUE; kit.frame(dt); kitPick.frame(dt, beat); backdrop.frame(dt, !menu.on); juice.frame(dt, !menu.on, kit); if (kitTell.g) { kitTell.left -= dt; kitTell.g.visible = kitTell.left > 0 && ['walk', 'pick'].includes(mode); if (kitTell.left <= 0) { ui.root.remove(kitTell.g); kitTell.g = null; } }
   signs.frame(dt, beat, { x: state.hero.x, z: state.hero.z, at: PIVOT, right: shared.right.value, fwd, squash: Math.sin(tilt), project, lit: (c) => lamps.find((l) => l.c === c).g.visible, on: mode === 'walk' });
   // all of it floats (float.js); for a photograph it leaves by the nearer edge
-  const alone = photo.now && !photo.off ? 1 : 0, leave = (x, to) => (calm ? to : x + (to - x) * (1 - Math.exp(-dt * (to ? 11 : 8)))); apart.to = alone || kitPick.on ? 1 : 0; apart.x = leave(apart.x, apart.to); apart.tv = leave(apart.tv, alone);      // the set leaves for a photograph, not for a pick: it is the way to Settings
-  apart.homes.forEach(([g, x, y, go], k) => { const b = g === where ? bob(0, 0) : bob(`home${k}`); g.position.x = x + b.x + (g === ui.hp ? apart.out.hp : k > 1 && k < 2 + SHOTS ? apart.out.slot : 0); g.position.y = y + go * apart.x + b.y; }); apart.dim.visible = apart.x > 0.01 && !menu.on; apart.dim.material.opacity = apart.x * 0.72; apart.dim.material.color.set(pal.ink);
+  const alone = photo.now && !photo.off ? 1 : 0, leave = (x, to) => (calm ? to : x + (to - x) * (1 - Math.exp(-dt * (to ? 11 : 8)))); apart.to = alone || kitPick.on ? 1 : 0; if (apart.to) apart.dark = !!alone; apart.x = leave(apart.x, apart.to); apart.tv = leave(apart.tv, alone);      // the set leaves for a photograph, not for a pick: it is the way to Settings
+  apart.homes.forEach(([g, x, y, go], k) => { const b = g === where ? bob(0, 0) : bob(`home${k}`); g.position.x = x + b.x + (g === ui.hp ? apart.out.hp : k > 1 && k < 2 + SHOTS ? apart.out.slot : 0); g.position.y = y + go * apart.x + b.y; }); apart.dim.visible = apart.x > 0.01 && !menu.on && apart.dark; apart.dim.material.opacity = apart.x * 0.72; apart.dim.material.color.set(pal.ink);
   if (photo.now) {      // up from below, a little crooked; and away to its slot
     photo.t += dt; const g = photo.now.g, u = calm ? 1 : 1 - (1 - Math.min(1, Math.max(0, photo.t - 0.16) / 0.42)) ** 3, [sx, sy] = slotAt(photo.k); if (photo.off) photo.off = Math.min(1, photo.off + dt / 0.36); const o = photo.off * photo.off; photo.now.dev = photo.again ? 1 : Math.min(1, (photo.t - 0.4) / 2); const w = photo.again ? Math.max(o, 1 - u) : o;      // taken out again, it comes from its slot
     g.position.set(W / 2 + (sx - W / 2) * w, -(CARD_AT[0] + (photo.again ? 0 : (1 - u) * 620) + (sy - CARD_AT[0]) * w), 200 - 190 * o); photo.hop = ease(photo.hop, dt, 9); g.scale.setScalar((CARD_AT[1] + (SLOT - CARD_AT[1]) * w) * (1 - 0.05 * photo.hop)); g.rotation.z = (-0.03 + (1 - u) * 0.3) * (1 - o) + Math.sin(beat * 0.5) * 0.004; if (photo.off >= 1) stored();
@@ -407,7 +417,7 @@ function frame(now) {
   draw();
 }
 function draw() {
-  const sheet = sheetOf || menu.on ? view : mode === 'look' ? paper : scene; const still = won.on ? won : fallen.on ? fallen : null; ui.root.visible = !sheetOf && !still && !menu.on; renderer.setClearColor(0, 0); renderer.setRenderTarget(tv.rt); renderer.clear(); renderer.render(tv.scene, tv.camera);
+  const sheet = sheetOf || menu.on ? view : mode === 'look' ? paper : backdrop.whole ? bare : scene; const still = won.on ? won : fallen.on ? fallen : null; ui.root.visible = !sheetOf && !still && !menu.on; renderer.setClearColor(0, 0); renderer.setRenderTarget(tv.rt); renderer.clear(); renderer.render(tv.scene, tv.camera);
   if (still) crt.draw(renderer, still.scene, still.camera, ui.scene, ui.camera, still.PAL.ink); else crt.draw(renderer, sheet, sheet === scene ? camera : flatCam, ui.scene, ui.camera, pal.ink, over);
 }
 
@@ -418,5 +428,5 @@ function effect(k) { look.fx = k; crt.use(k); document.querySelectorAll('.lab bu
 const LATER = { async gallery() { await toPage('gallery'); }, async settings() { await toPage('settings'); }, nine() { run.n = MAPS.length - 1; run.shots.forEach((s) => s.fill(true)); finish(); }, boss() { mode = 'snow'; crt.snow.value = 1; boss(); }, end() { run.spent ||= 272; ending(); } };
 if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const p of NAMES) b(p, { garden: 'THE GARDEN', gate: 'THE GRAVEYARD', clocks: 'THE CLOCKS', hollow: 'THE HOLLOW' }[p], () => { if (mode === 'walk') go(p); }); lab.append(document.createElement('hr')); for (const [k, t] of [['nine', 'ALL NINE PICTURES'], ['boss', 'THE LAST FIGHT'], ['end', 'THE GAME IS WON']]) b(k, t, () => { if (mode === 'walk') LATER[k](); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => effect(k)); switches(lab, [posters]); document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i); }
 effect(chosenFx(Q.get('fx'))); if (PLACES[Q.get('at')]) go(Q.get('at')); const kept = sessionStorage.getItem(KEPT); if (kept) { sessionStorage.removeItem(KEPT); const hash = location.hash; history.replaceState(null, '', location.pathname + location.search); await resume(JSON.parse(kept), hash === '#settings'); } else if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); await toPage('settings'); } else if (LATER[Q.get('at')]) LATER[Q.get('at')](); else if (!Q.has('at')) await firstPage(); else if (['walk', 'pick'].includes(Q.get('at'))) { people(0, 0); pickTrinket(); } crt.snow.value = 0;      // ?at=walk: straight into a run
-window.map = { touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
+window.map = { sounds, touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, backdrop, juice, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
 requestAnimationFrame(frame); setTimeout(loadGuest, 2500); window.sketchReady = true; document.querySelector('.wait')?.remove(); window.clipStep = () => {};

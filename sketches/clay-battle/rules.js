@@ -11,11 +11,24 @@ export const FOES = {
   hollow: { hp: 17, every: 3, blow: 5, hates: 'skull', leaves: 'coffee' },       // she is afraid of growing old
   set: { hp: 60, every: 3, blow: 6, hates: 'stone', fury: 2, last: true },       // the last one: glass; `fury`: from half his health on he strikes sooner. 56 till 2026-12-19, before the trinkets
 };
-// The same four are harder on every map of a run: health times, blow plus. Maps 2 and 3 were 1.3/+1 and 1.6/+3 till 2026-12-19: with four trinkets picked at random the average bot won 89 % of runs, so the rooms get heavier faster than the picks make him strong. Now, with four random picks: average 62 %, late 1 %, sharp 99 %; with none the average one wins 28 % (duel.mjs).
+// The same four are harder on every map of a run: health times, blow plus. Maps 2 and 3 were 1.3/+1 and 1.6/+3 till 2026-12-19: with four trinkets picked at random the average bot won 89 % of runs, so the rooms get heavier faster than the picks make him strong. Now, with four random picks: average 62 %, late 1 %, sharp 99 %; with none the average one wins 28 % (duel.mjs). With the second batch in the offer (2026-12-20) the average one wins 57 %.
 export const HARDER = [{ hp: 1, blow: 0 }, { hp: 1.6, blow: 2 }, { hp: 2.1, blow: 3 }];
 // A quick tap is a sure shot. A held one is aimed: the ring closes on him in `close` ms; let go within `sharp` of that moment and
 // it is a critical hit, within `fair` a common one; later the hand begins to shake and the dart only grazes him.
 export const SHOT = { sure: 2, hit: 3, crit: 5, graze: 1, hold: 160, close: 760, sharp: 75, fair: 190 };
+// Or, behind ?sign= (sign.js; the owner, 2026-12-20: «максимум, что можно позволить, там в центре барабана светяшку какую-нибудь … нет смысла переусложнять»), a shot is never aimed: holding does
+// nothing, a tap is a sure shot, and now and then there is a MOMENT, one sign of it, in which a tap is a critical one. `gap`: after so many ms of his own free time it comes, at random between the two (while he is busy
+// it waits, so whoever hammers on the drum never meets it); `lasts`: how long it stays; `grace`: a press so soon after its end still counts. The monocle makes it last longer and come sooner, for a longer one alone is worth nothing: a second is enough for nearly every hand (duel.mjs); with the holster, which allows no critical shot, it never comes.
+export const MOMENT = { gap: [700, 2000], lasts: 1000, grace: 90 };
+export function makeMoment(rnd, worn = []) {
+  const k = rulesOf(worn), lasts = MOMENT.lasts * k.sharp, [a, z] = MOMENT.gap.map((v) => v / (1 + (k.sharp - 1) / 2)), next = () => a + rnd() * (z - a); let left = next(), on = 0, late = 0;
+  const close = () => { on = late = 0; left = next(); };
+  return { lasts, get left() { return left; }, get on() { return on > 0; }, get gone() { return on > 0 ? 1 - on / lasts : 1; },      // `gone`: how much of it has passed, 0 to 1
+    // answers with `came` or `went` when the sign is to be shown or taken away. `free`: he may fire, and no finger is down
+    tick(ms, free) { if (on > 0) { if ((on -= ms) > 0) return null; close(); late = MOMENT.grace; return 'went'; } late -= ms; if (!free || k.hip || (left -= ms) > 0) return null; on = lasts; return 'came'; },
+    // a press on the drum: was it the moment? Either way it is over, as it is after every other move of his
+    press() { const yes = on > 0 || late > 0; if (yes) close(); return yes; }, close() { if (on > 0) close(); } };
+}
 // A thing strikes as hard as it is flung; then it does what only it can do. What can be drunk is an answer too: flung or drunk, never both.
 export const THINGS = {
   stone: { soft: 3, hard: 5 },                                  // nothing but weight
@@ -38,32 +51,43 @@ export function aimed(ms, worn = []) { if (ms < SHOT.hold) return 'sure'; const 
 
 // `map`: which map of the run it is, 0 to 2. `worn`: his trinkets; `spent`: those of them that work once a run and have worked already (trinkets.js ONCE).
 // What a trinket did is said in the answer, so that the page can show which one (`lucky`, `stuck`, `lit`, `hot`; take()'s `saved` and `eased`, dodged()); used() at the end.
-export function makeFight(id, hp = FULL, map = 0, worn = [], spent = []) {
+// The second batch says it the same way: a shot's `hip`, `silver`, `row`, `snap`, `scare` are what each of them added to `hurt`; a throw's or a drink's `ground` is how many darts the mill
+// put in; `back`, of a throw that landed or missed(), means the thing is in his hand again; the state's `countered` is what the last duck struck back, `sneaked` what the foe lost before
+// the fight began, and `silver` the chamber of the silver dart (-1: none). `sneak`: the foe had not seen him. `rnd`: a number from 0 to 1, for the silver chamber.
+export function makeFight(id, hp = FULL, map = 0, worn = [], spent = [], { sneak = false, rnd = Math.random } = {}) {
   const w = FOES[id], h = w.last ? HARDER[0] : HARDER[Math.min(map, HARDER.length - 1)], k = rulesOf(worn), f = { ...w, hp: Math.round(w.hp * h.hp), blow: w.blow + h.blow + k.pain };
-  const st = { id, hp, full0: f.hp, foe: f.hp, blow: f.every, burn: 0, time: 0, full: Array(CHAMBERS).fill(true), top: 0, loading: 0, moves: 0, crits: 0, banes: 0, struck: 0, coined: spent.includes('coin'), gummed: false, eased: 0, saved: false, worn: [...worn], rules: k };
+  const sneaked = sneak ? Math.min(k.sneak, f.hp - 1) : 0, st = { id, hp, full0: f.hp, foe: f.hp - sneaked, blow: f.every, burn: 0, time: 0, full: Array(CHAMBERS).fill(true), top: 0, loading: 0, moves: 0, crits: 0, banes: 0, struck: 0, coined: spent.includes('coin'), gummed: false, eased: 0, saved: false, worn: [...worn], rules: k,
+    row: 0, threw: 0, scared: false, countered: 0, sneaked, silver: k.silver ? Math.floor(rnd() * CHAMBERS) : -1 };
   const hit = (v) => { st.foe = Math.max(0, st.foe - v); return v; }, twice = (kind) => (f.hates === kind ? k.hates : 1);
+  // the coffee mill: so many empty chambers are full, beside what a move may load; the boomerang: this throw is one of the first of the fight
+  const fill = (n) => { let m = 0; for (let c = 0; c < CHAMBERS && m < n; c++) { const q = (st.top + c) % CHAMBERS; if (!st.full[q]) { st.full[q] = true; m++; } } return m; }, comes = () => st.threw++ < k.back;
   return Object.assign(st, {
     get hates() { return f.hates; }, get next() { return f.blow; }, get most() { return k.load || LOAD; },
     // what of the once-a-run trinkets is spent now (a function: Object.assign would read a getter once, at the start)
     used: () => (st.coined && k.coin ? ['coin'] : []),
     // the horseshoe: when this dart leaves the drum empty it lands critical, however it was fired; the gum: the first critical hit of a fight puts his blow off
+    // and after them the second batch: the holster (a quick shot harder, an aimed one never critical), the silver dart, the metronome, the mousetrap, the jack in a box. A dart takes 1 at least
     shoot(how) {
-      if (!st.full[st.top]) return null; st.full[st.top] = false; st.top = (st.top + 1) % CHAMBERS; const lucky = k.last && how !== 'crit' && !st.full.some(Boolean); if (lucky) how = 'crit';
-      if (how === 'crit') st.crits++; const out = { how, hurt: hit(SHOT[how] + k.plus) }; if (lucky) out.lucky = true; if (how === 'crit' && k.stick && st.foe && !st.gummed) { st.blow += k.stick; st.gummed = true; out.stuck = k.stick; } return out;
+      const at = st.top; if (!st.full[at]) return null; st.full[at] = false; st.top = (at + 1) % CHAMBERS; if (k.hip && how === 'crit') how = 'hit'; const lucky = k.last && how !== 'crit' && !st.full.some(Boolean); if (lucky) how = 'crit';
+      const out = { how }; if (k.hip && how === 'sure') out.hip = k.hip; if (at === st.silver) out.silver = k.silver; if (k.row && how === 'crit' && st.row) out.row = Math.min(3, st.row) * k.row; st.row = how === 'crit' ? st.row + 1 : 0; if (k.snap && st.blow === 1) out.snap = k.snap; if (st.scared) out.scare = k.scare;
+      const more = (out.hip || 0) + (out.silver || 0) + (out.row || 0) + (k.snap && !out.snap ? k.slack : out.snap || 0) + (out.scare || 0);
+      if (how === 'crit') st.crits++; out.hurt = hit(Math.max(1, SHOT[how] + k.plus + more)); if (lucky) out.lucky = true; if (how === 'crit' && k.stick && st.foe && !st.gummed) { st.blow += k.stick; st.gummed = true; out.stuck = k.stick; } return out;
     },
     load() { if (st.loading >= (k.load || LOAD)) return false; for (let n = 0; n < CHAMBERS; n++) { const q = (st.top + n) % CHAMBERS; if (!st.full[q]) { st.loading++; return st.full[q] = true; } } return false; },
     // the sling makes a stone heavier; the matches light whatever was thrown
     toss(kind, hard) {
       const t = THINGS[kind], x = twice(kind); if (x > 1) st.banes++; const out = { kind, twice: x > 1, free: !!t.free, hurt: hit((hard ? t.hard : t.soft) * (t.fear || t.burn || t.time ? 1 : x) + (kind === 'stone' ? k.stone : 0) + k.plus) };
-      if (t.fear) st.blow += out.fear = t.fear * x; if (t.burn) { st.burn += t.burn * x; out.burn = st.burn; } if (t.time) st.time += out.time = t.time * x;
-      if (k.light && st.foe) { st.burn += k.light; out.burn = st.burn; out.lit = k.light; } return out;
+      if (t.fear) { st.blow += out.fear = t.fear * x; st.scared = !!k.scare; } if (t.burn) { st.burn += t.burn * x; out.burn = st.burn; } if (t.time) st.time += out.time = t.time * x;
+      if (k.light && st.foe) { st.burn += k.light; out.burn = st.burn; out.lit = k.light; } if (k.grind && kind === 'coffee') out.ground = fill(k.grind); if (k.back) out.back = comes(); return out;
     },
+    // a throw that did not land: the boomerang brings that one back too
+    missed: () => ({ back: comes() }),
     // the thing in his hand, used on himself: nothing happens when it cannot be drunk or he is whole. The thermos doubles a coffee.
-    use(kind) { const t = THINGS[kind]; if (!t?.drink || st.hp >= FULL) return null; const was = st.hp, hot = kind === 'coffee' && k.coffee > 1; st.hp = Math.min(FULL, st.hp + t.drink * (hot ? k.coffee : 1)); return { kind, heal: st.hp - was, free: !!t.free, hot }; },
-    // the rubber duck: a duck in time heals him
-    dodged() { if (!k.duck || st.hp >= FULL) return 0; const was = st.hp; st.hp = Math.min(FULL, st.hp + k.duck); return st.hp - was; },
+    use(kind) { const t = THINGS[kind]; if (!t?.drink || st.hp >= FULL) return null; const was = st.hp, hot = kind === 'coffee' && k.coffee > 1; st.hp = Math.min(FULL, st.hp + t.drink * (hot ? k.coffee : 1)); return { kind, heal: st.hp - was, free: !!t.free, hot, ...(k.grind && kind === 'coffee' ? { ground: fill(k.grind) } : {}) }; },
+    // a duck in time heals him (the rubber duck, the red cape) and strikes back (the knuckleduster: `countered`; the foe may fall by it). Answers with what it healed
+    dodged() { st.countered = k.counter && st.foe ? hit(k.counter) : 0; const was = st.hp; st.hp = Math.min(FULL, st.hp + k.duck); return st.hp - was; },
     // the end of a move: the fire first, then his counter. `blow` is what he is about to take; duck() or take() answers it
-    turn() { const out = {}; st.moves++; st.loading = 0; if (st.burn) { st.burn--; out.burnt = hit(1); if (!st.foe) return out; } st.blow--; if (st.blow <= 0) { out.blow = f.blow; st.blow = f.fury && st.foe <= f.hp / 2 ? f.fury : f.every; } return out; },
+    turn() { const out = {}; st.moves++; st.loading = 0; if (st.burn) { st.burn--; out.burnt = hit(1); if (!st.foe) return out; } st.blow--; if (st.blow <= 0) { out.blow = f.blow; st.scared = false; st.blow = f.fury && st.foe <= f.hp / 2 ? f.fury : f.every; } return out; },
     // the badge: every blow is lighter, never nothing (`eased`); the coin: once a run, a blow that would floor him leaves him on 1 (`saved`)
     take(v) { st.struck++; st.saved = false; st.eased = Math.max(0, Math.min(k.armour, v - 1)); v -= st.eased; if (k.coin && !st.coined && st.hp > 1 && st.hp - v <= 0) { st.coined = st.saved = true; st.hp = 1; return st.hp; } st.hp = Math.max(0, st.hp - v); return st.hp; },
     // How well he won, from 0 (D) to 6 (SSS): whole or beaten, how many of his moves were critical, whether he knew what the foe hates, how soon.

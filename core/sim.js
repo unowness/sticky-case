@@ -62,7 +62,7 @@ function wanderEnemies(state, world, dt, T) {
     // past its leash. Caught means a fight with its whole party.
     const kind = E.kinds[e.kind], toHero = Math.hypot(hero.x - e.x, hero.z - e.z), fromHome = Math.hypot(e.x - e.home.x, e.z - e.home.z);
     if (e.tired && fromHome < E.leash * 0.5) e.tired = false;      // he gave up: he goes half of the way home before he looks round again, else he would tremble at the end of his leash
-    if (kind.aggressive && !e.chasing && !e.tired && toHero < E.aggroRadius && fromHome < E.leash) { e.chasing = true; state.events.push({ type: 'chase', id: e.id }); }
+    if (kind.aggressive && !e.chasing && !e.tired && toHero < E.aggroRadius && fromHome < E.leash && !(E.blind && (hero.x - e.x) * Math.sin(e.facing) + (hero.z - e.z) * Math.cos(e.facing) < 0)) { e.chasing = true; state.events.push({ type: 'chase', id: e.id }); }
     if (e.chasing) {
       if (fromHome > E.leash) { e.chasing = false; e.tired = true; e.to = { x: e.home.x, z: e.home.z }; continue; }
       if (toHero < E.catchRadius) { startBattle(state, e.camp, T); return; }

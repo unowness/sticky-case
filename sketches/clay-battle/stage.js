@@ -1,7 +1,7 @@
 // The painted planes and cels, each a warped sheet whose paints are swapped for a palette's while it is drawn.
 import * as THREE from '../../vendor/three/three.module.js';
 import { SCENES, MOUND, HAT, COOL, HEEL, HERO, SET } from './scenes.js';
-import { FEET, FRAME } from './frames.js';
+import { FAR, FEET, FRAME } from './frames.js';
 import { PALETTES } from './palettes.js';
 import { CEL, load, paintable, vec } from './cel.js';
 import { makeTv } from './tv.js';
@@ -13,6 +13,8 @@ import { lift } from './dye.js';
 import { FINE } from './crt.js';
 
 const SKY = await (await fetch(new URL('art/sky.json', import.meta.url))).json(), endless = (t) => { t.wrapS = THREE.MirroredRepeatWrapping; return t; };      // where the moon and the horizon lie in each sky (cut_sky.py)
+// the painted grounds end a few points past the edge of the glass; he looks round by 40 and the hill moves with him
+const MORE = 0.25;
 
 // The paints the sheets were drawn with, and the role that each one plays.
 // His blacks are lifted towards the sky's dark: he stands further off than the sleuth.
@@ -32,7 +34,8 @@ export async function makeStage(W, H, first, mirror) {
     const l = { g, mesh, depth, x: x + w / 2, y: y + (o.middle ? h / 2 : h), w, h, dx: 0, dy: 0, sx: 1, sy: 1, turn: 0, now: first, mats: shade ? [mat, shade.material] : [mat],
       show(k) { l.now = k; for (const m of l.mats) m.uniforms.map.value = maps[k]; } };
     // another board in the same place of the pile: its maps, its size, where its feet stand
-    l.swap = (b) => { geo.copy(new THREE.PlaneGeometry(b.w, b.h, 10, 13).translate(0, b.h / 2, 0)); for (const k in maps) delete maps[k]; Object.assign(maps, b.maps); Object.assign(l, { x: b.x + b.w / 2, y: b.y + b.h, w: b.w, h: b.h, turnAt: 0 }); for (const m of l.mats) m.userData.roles = b.roles; l.show(Object.keys(b.maps)[0]); };
+    // (`more`: how much further it runs to the right than it was painted, a share of its width: turned over there, as a hill comes down behind its top)
+    l.swap = (b) => { const more = b.more || 0, sheet = new THREE.PlaneGeometry(b.w * (1 + more), b.h, 10, 13).translate(b.w * more / 2, b.h / 2, 0); if (more) { const u = sheet.attributes.uv; for (let n = 0; n < u.count; n++) u.setX(n, u.getX(n) * (1 + more)); } geo.copy(sheet); for (const k in maps) delete maps[k]; Object.assign(maps, b.maps); Object.assign(l, { x: b.x + b.w / 2, y: b.y + b.h, w: b.w, h: b.h, turnAt: 0 }); for (const m of l.mats) m.userData.roles = b.roles; l.show(Object.keys(b.maps)[0]); };
     layers.push(l); return l;
   }
   // every fight's sheets, read once
@@ -40,7 +43,7 @@ export async function makeStage(W, H, first, mirror) {
     const a = (n) => `art/${n}.webp`, [sky, low, moon, far, ground, wait, hit] = await Promise.all([...['open', 'low', 'moon', 'far', 'ground'].map((n) => a(`${s.place}-${n}`)), ...s.foe.cels].map((p) => load(p))), ratio = (m) => m.image.height / m.image.width;
     const f = s.foe, my = MOUND[1] - (s.up || 0), gh = (H + 10 - my) / (1 - s.ground[2]), fw = f.h * f.size[0] / f.size[1];
     const roles = f.lift ? f.lift.map(([from, to]) => [from, () => to]) : FOE, [x, y, w, h] = s.strike.box, strike = await load(s.strike.cel);
-    boards[id] = { strike: { maps: { strike }, roles, x, y, w, h }, sky: { maps: { sky: endless(sky) }, roles: [], x: W / 2 - 310, y: -6, w: 620, h: 620 * ratio(sky) }, ...Object.fromEntries(Object.entries({ low: endless(low), moon, far }).map(([n, map]) => { const [x, y, w, h] = SKY[s.place][n], sh = 620 * ratio(sky); if (n === 'moon') { const [mx, my, mk] = FRAME.moon, mw = w * 620 * mk, mh = h * sh * mk; return [n, { maps: { [n]: map }, roles: [], x: W / 2 - 310 + (x + w / 2) * 620 - mw / 2 + mx, y: -6 + (y + h / 2) * sh - mh / 2 + my, w: mw, h: mh }]; } return [n, { maps: { [n]: map }, roles: [], x: W / 2 - 310 + x * 620, y: -6 + (y + (n === 'low' ? 0.47 : 0)) * sh, w: w * 620, h: h * sh }]; })), ground: { maps: { ground }, roles: [], x: s.ground[0], y: H + 10 - gh, w: s.ground[1], h: gh },
+    boards[id] = { strike: { maps: { strike }, roles, x, y, w, h }, sky: { maps: { sky: endless(sky) }, roles: [], x: W / 2 - 310, y: -6, w: 620, h: 620 * ratio(sky) }, ...Object.fromEntries(Object.entries({ low: endless(low), moon, far }).map(([n, map]) => { const [x, y, w, h] = SKY[s.place][n], sh = 620 * ratio(sky); if (n === 'moon') { const [mx, my, mk] = FRAME.moon, mw = w * 620 * mk, mh = h * sh * mk; return [n, { maps: { [n]: map }, roles: [], x: W / 2 - 310 + (x + w / 2) * 620 - mw / 2 + mx, y: -6 + (y + h / 2) * sh - mh / 2 + my, w: mw, h: mh }]; } return [n, { maps: { [n]: map }, roles: [], x: W / 2 - 310 + x * 620, y: -6 + (y + (n === 'low' ? 0.47 : 0)) * sh, w: w * 620, h: h * sh }]; })), ground: { maps: { ground: endless(ground) }, roles: [], more: MORE, x: s.ground[0], y: H + 10 - gh, w: s.ground[1], h: gh },
       foe: { maps: { wait, hit }, roles, x: FEET[0] + f.dx - f.feet[0] * fw, y: FEET[1] + f.dy - (s.up || 0) - f.feet[1] * f.h, w: fw, h: f.h } };
     // one shadow and the moon's light baked into his sheets (glue.js), lifted into the gamma first, so the material passes them as they are; the last fight hides this board.
     // The material swaps the roles after the card has shrunk the sheet to the stage, so each is lifted at the size the stage is drawn at (crt.js: always FINE)
@@ -62,13 +65,13 @@ export async function makeStage(W, H, first, mirror) {
   const tri = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-20, -H * 0.68), new THREE.Vector2(W + 20, -H * 0.56), new THREE.Vector2(W + 20, -H), new THREE.Vector2(-20, -H)])), p2); tri.material.side = THREE.DoubleSide; tri.renderOrder = order++; blank.add(sheet, tri); blank.visible = false; scene.add(blank);
   const behind = { root: new THREE.Group() }; behind.root.renderOrder = order++; if (mirror) { behind.root.scale.x = -1; behind.root.position.x = W; } scene.add(behind.root);      // what is written behind the sleuth: over the bare sheet, under the ground; never turned over
   const ground = await layer(B.ground.maps, [], 0.62, 0, 0, 640);
-  const spot = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ depthTest: false, side: THREE.DoubleSide })); spot.scale.set(86, 11, 1); spot.renderOrder = order++; ground.g.add(spot);      // the dark he stands in
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ depthTest: false, side: THREE.DoubleSide })); spot.scale.set(86 * FAR.foe, 11 * FAR.foe, 1); spot.renderOrder = order++; ground.g.add(spot);      // the dark he stands in
   const foe = await layer(B.foe.maps, FOE, 0.62, 0, 0, 240, { shadow: true, boil: 1.8, flap: 2.4 });
   // all the cels of the sleuth are one board: the near boot never moves between them
   const hero = await layer(await sheets(Object.fromEntries(['aim', 'empty', 'recoil', 'windup', 'throw', 'struck', 'down'].map((n) => [n, `art/sleuth-${n}.webp`])), HERO), [], 1, ...HERO, { boil: 1.4, flap: 3, coat: 1 });
   for (const m of hero.mats) m.uniforms.plate.value.set(...HEEL.plate);
   const flash = new THREE.Group(), ray = (r) => new THREE.ShapeGeometry(new THREE.Shape(Array.from({ length: 8 }, (_, k) => { const a = k / 8 * Math.PI * 2, q = k % 2 ? r * 0.17 : k % 4 ? r * 0.66 : r; return new THREE.Vector2(Math.sin(a) * q, Math.cos(a) * q); }))); for (const [r, c] of [[34, '#0b0a14'], [26, '#ffffff']]) { const m = new THREE.Mesh(ray(r), new THREE.MeshBasicMaterial({ color: c, transparent: true, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = order++; flash.add(m); }
-  flash.position.set(HEEL.flash[0] - hero.x, hero.y - HEEL.flash[1], 0); flash.visible = false; hero.g.add(flash);
+  flash.position.set(HEEL.flash[0] - hero.x, hero.y - HEEL.flash[1], 0); flash.visible = false; hero.g.add(flash); flash.children.forEach((m) => m.scale.setScalar(FAR.him));
   const fire = makeFire(scene, order); order += 3;
   // a foe's own drawing of his blow, over the sleuth
   const blow = await layer(B.strike.maps, FOE, 1, 0, 0, 240, { boil: 1.8, flap: 2 }), hat = await layer(await sheets({ hat: HAT.cel }, HAT.box), [], 1, HAT.box[0], HAT.box[1], HAT.box[2]); hat.g.visible = blow.g.visible = false;
@@ -77,7 +80,7 @@ export async function makeStage(W, H, first, mirror) {
   const flakes = makeFlakes(scene, order++);
   order += 4; const air = new THREE.Group(); scene.add(air);
   const dartMap = await load('art/dart.webp'), dartMat = paintable(dartMap, DART); paints.push(dartMat);
-  const dart = () => { const w = 74, m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * dartMap.image.height / dartMap.image.width), dartMat); m.renderOrder = 90; air.add(m); return m; };
+  const dart = () => { const w = 74 * FAR.him, m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * dartMap.image.height / dartMap.image.width), dartMat); m.renderOrder = 90; air.add(m); return m; };
 
   const tv = await makeTv(); paints.push(tv.mat);
 
@@ -86,7 +89,7 @@ export async function makeStage(W, H, first, mirror) {
     // The set is struck, `v` from 0 to 1: the ground sinks, the horizon after it, the moon is hauled up, more sky comes from below.
     clear(v) { const go = (a, b) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; ground.dy = go(0, 0.6) * 760; far.dy = go(0.2, 0.85) * 640; moon.dy = -go(0.1, 0.8) * 360; low.dy = (1 - go(0.3, 1)) * 600; low.g.visible = v > 0 && !api.boss; sky.dy = go(0, 0.6) * 24; sky.sy = 1 + go(0, 0.6) * 0.05; api.bared = v; },      // the painted sky is a little shorter than the screen: the ground hid its foot
     channel: pattern.channel, get tune() { return pattern.tune; },
-    under(v) { under.visible = api.boss && v > 0.5 && foe.sy > 0.5; under.scale.set(78 * v * foe.sx, 9 * v, 1); under.position.x = SET.at[0] - 4 + foe.dx * 1.4; under.position.y = -SET.foot - foe.dy - (foe.sx - 1) * 60; },
+    under(v) { under.visible = api.boss && v > 0.5 && foe.sy > 0.5; under.scale.set(78 * FAR.foe * v * foe.sx, 9 * FAR.foe * v, 1); under.position.x = SET.at[0] - 4 + foe.dx * 1.4; under.position.y = -SET.foot - foe.dy - (foe.sx - 1) * 60; },
     // what is behind them answers a blow: `noise` of a lost channel and a torn picture in the last fight, a sky that flares up anywhere else
     noise: pattern.noise,
     flare(v, red) { for (const l of [sky, low, moon, far]) for (const m of l.mats) { m.uniforms.flash.value = v; m.uniforms.red.value = red ? 1 : 0; } },

@@ -37,6 +37,7 @@ export function makeBag(ui, [cx, cy], wait, side, orbit = null) {
     fill(kinds) { for (const t of list) ui.root.remove(t.g); list = kinds.map(item); },
     take() { const t = list.shift(); if (orbit && list.length > 1) { let j = 0; list.forEach((q, i) => { if (i < WAITING && Math.sin(q.th ?? 0) > Math.sin(list[j].th ?? 0)) j = i; }); [list[0], list[j]] = [list[j], list[0]]; } return t; },      // out of the hand, into the air; on the ring the one in front comes next
     drop(t) { ui.root.remove(t.g); },
+    put(t) { [t.x, t.y] = [cx, cy]; list.unshift(t); },                                     // and back into it (the boomerang)
     choose(k) { if (!list[k]) return false; const th = list[k].th; [list[0], list[k]] = [list[k], list[0]]; list[k].th = th; return true; },      // the one that was in the hand takes its place on the ring
     // `thirst`: he is not whole, so drinking is of use
     // `back`: how far the finger has carried the thing in the hand; `away`: 0 here, 1 under the edge of the screen

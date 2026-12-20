@@ -1,14 +1,14 @@
 // Four fights: a foe and his place; his numbers are in rules.js. Points of the screen; `at` is the mound under his feet, the same in every place.
 // `strike`: his own drawing of the blow, over the sleuth: its box on the screen (cut_blows.py) and the point it lands on.
 // What he does when the foe is gone: his board on the screen, and the revolver's on his finger (cut_cool.py).
-import { FRAME, withHero } from './frames.js';
+import { FAR, FARS, FRAME, LEFT, byFoe, byHim, withHero } from './frames.js';
 import { relift } from './dye.js';
 
 export const COOL = { cels: { turn: 'art/sleuth-turn.webp', pull: 'art/sleuth-pull.webp', cool: 'art/sleuth-cool.webp' }, box: [-40, 195, 461.5], gun: 'art/sleuth-gun.webp', hand: [262, 156, 203],
   // where the eye finds his middle on each sheet (between the middle of the mass and the middle of the outline), points from the sheet's corner; the gun's own
   heart: { turn: [240, 361], pull: [230, 354], cool: [224.5, 338] }, gunAt: [403.5, 62.5], foot: [230.75, 670.8],
   // that middle goes from where he fought to the middle of the screen, and he grows with it, to the middle of the screen since no word stands over him (the owner struck Take One out, 2026-12-17); `told`: how far he is when the hand comes out
-  from: [236, 532, 0.838], to: [197, 440, 1], told: 0.78, pace: 0.44, rest: 0.64 };      // of the way a second; seconds the slowing down takes
+  from: [...byHim([236, 532]), 0.838 * FAR.him], to: [197, 440, 1], told: 0.78, pace: 0.44, rest: 0.64 };      // of the way a second; seconds the slowing down takes
 // the hat that flies off the struck sleuth
 // the iron of his near heel: left, bottom, width, height in shares of the sleuth's board; the corner where it flashes, on the screen
 export const HEEL = { plate: [0.52, 0.136, 0.25, 0.135], flash: withHero([300, 640]) };
@@ -33,6 +33,9 @@ export const SCENES = {
 relift(SCENES);
 // The last one, when all nine pieces of evidence are in: the television itself. It leaves its corner, and there is no place round it, only patterns (stage.js).
 SCENES.set = { ...SCENES.garden, strike: { ...SCENES.garden.strike }, name: 'The Television', pal: 'channel', boss: true, foe: { ...SCENES.garden.foe, lunge: [1.2, -30, 24, 6], faces: 'set' } };
-export const SET = { at: [new URLSearchParams(location.search).has('mirror') ? 268 : 282, 239], wide: 182, foot: 334, step: [-9, 11] };      // where it stands (it is not turned over for a left hand, its knobs stay at the right) and how wide it is; under its boots; how the sleuth steps back
+// From further off there is room for both its arms at rest (`both`), so it stands to the left by as much as its right glove needs, and low enough for the dart to lie on its frame, under the teeth (frame-critic, 2026-12-20).
+// For a left hand all of it is 14 higher than for a right one, 8 of them from the frame: he steps down to it, and there the drum is (`up`: the other 6; the set's own place counts the boot's 8 twice).
+const near = FAR === FARS[0], [setX, setY] = byFoe([LEFT ? 268 : 282, 239]), setW = 182 * FAR.foe, setAt = near ? setX : Math.min(setX, 385 - setW * 0.78), up = LEFT && !near ? 6 : 0, low = near ? 0 : 10 + FAR.boot[1] + (LEFT ? 8 - up : 0);
+export const SET = { at: [setAt, setY + low], left: setX - setAt, both: !near, wide: setW, foot: byFoe([0, 334])[1] + low, step: [-9 * FAR.him, 11 * FAR.him - up] };      // where it stands (it is not turned over for a left hand, its knobs stay at the right) and how wide it is; under its boots; how the sleuth steps back
 // the frame's own: how large the foe is and where he steps, the ground under him, his blow over the sleuth
-for (const [id, s] of Object.entries(SCENES)) { const f = s.foe, k = FRAME.size, w = s.ground[1] * FRAME.land; f.h *= k; [f.dx, f.dy] = FRAME.foe[id] || [f.dx, 0]; f.hit *= k; f.hit = Math.max(f.hit, -14); s.ground = [FRAME.mound[0] - (346 - s.ground[0]) * w / s.ground[1], w, s.ground[2]]; s.strike.box = withHero(s.strike.box); s.strike.at = withHero(s.strike.at); }
+for (const [id, s] of Object.entries(SCENES)) { const f = s.foe, k = FRAME.size, w = s.ground[1] * FRAME.land; f.h *= k; [f.dx, f.dy] = FRAME.foe[id] || [f.dx, 0]; f.hit *= k; f.hit = Math.max(f.hit, -14); f.lunge = [f.lunge[0], f.lunge[1] * FAR.foe, f.lunge[2] * FAR.foe, f.lunge[3]]; s.ground = [FRAME.mound[0] - (346 - s.ground[0]) * w / s.ground[1], w, s.ground[2]]; s.strike.box = withHero(s.strike.box); s.strike.at = withHero(s.strike.at); }

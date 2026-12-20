@@ -15,7 +15,27 @@
 export const FRAME = { hero: [0.88, -31, -36.6], mound: [300, 448], land: 1.1, step: [-31, 18], size: 1.231, foe: { garden: [-2, 0], gate: [-18, 0], clocks: [8, 12], hollow: [-4, -14] }, moon: [-62, -63.4, 1.012],
   tv: [19, 26, 150, 140.5], hp: [32, 197], blow: [377, 130], hurt: [105, 422], drum: [99.4, 734.6, 81.4], hand: [322, 734.6, 47.7], wait: [[253, 790, 1.15], [201, 790, 1], [228, 733.6, 1.12]],
   map: { at: 0.612, him: 1.105, clock: [135, 708.5], cup: [32, 660], slots: [354, 140.5, 51.5], pocket: [54, 794.5, 94.4], free: [276, 214], foot: [610, 699], side: 50 } };
-const BOOT = [285, 690], [k, dx, dy] = FRAME.hero;
+// How far the camera stands (the owner, 2026-12-20: «Надо отдалить камеру»). A step back and not a zoom: the sleuth, who is near, grows smaller most, the foe and the ground under him less, the sky,
+// the moon and the horizon stay. `him`: the sleuth's size, round his near boot, and `boot`: where that goes, right and down; `foe`: the foe's size and the ground's; `mound`: where the point he stands on
+// goes. What is read and what is pressed keep their places. 0 is the owner's layout of 2026-12-17 and the fight's own: «на драках не надо было камеру отодвигать. Камеру нужно было отодвинуть только на карте» (the owner, 2026-12-20, after 1 had been the default for a day).
+// ?far=0|1|2|3, on the fight's page or on the map's that opened it.
+// For a left hand the drum stands under his near boot: what stands on the ground is 8 higher there, so that the boot does not stand on the drum (frame-critic, 2026-12-20).
+export const LEFT = new URLSearchParams(location.search).has('mirror');
+// what the address of the fight's page, or of the map's that opened it, says under a name
+export const asks = (name) => [location, ...(parent !== window ? [parent.location] : [])].map((l) => new URLSearchParams(l.search).get(name)).filter((v) => v !== null);
+// At the owner's own distance (0) the drum of a left hand lies over the toe of his near boot, and it is his layout: ?lift=30 raises the sleuth alone by so many points, for a left hand only, till he says
+const LIFT = LEFT ? Math.max(0, Math.min(60, Number(asks('lift')[0]) || 0)) : 0;
+export const FARS = [
+  { him: 1, foe: 1, boot: [0, -LIFT], mound: [300, 448] },
+  { him: 0.84, foe: 0.87, boot: [0, -14], mound: [300, 478] },
+  { him: 0.72, foe: 0.77, boot: [0, -10], mound: [300, 498] },
+  { him: 0.6, foe: 0.66, boot: [0, -6], mound: [300, 516] },
+].map((f, n) => (LEFT && n ? { ...f, boot: [f.boot[0], f.boot[1] - 8], mound: [f.mound[0], f.mound[1] - 8] } : f));
+export const FAR = FARS[asks('far').find((v) => FARS[v]) ?? 0], BOOT = [285, 690], NEAR = [BOOT[0] + FRAME.hero[1], BOOT[1] + FRAME.hero[2]], MOUND0 = FRAME.mound;
+// a point of the owner's layout, carried along with the sleuth, with the foe
+export const byHim = ([x, y]) => [0, 1].map((n) => NEAR[n] + FAR.boot[n] + ([x, y][n] - NEAR[n]) * FAR.him), byFoe = ([x, y]) => [0, 1].map((n) => FAR.mound[n] + ([x, y][n] - MOUND0[n]) * FAR.foe);
+FRAME.hurt = byHim(FRAME.hurt); FRAME.hero = [FRAME.hero[0] * FAR.him, FRAME.hero[1] + FAR.boot[0], FRAME.hero[2] + FAR.boot[1]]; FRAME.mound = FAR.mound; FRAME.land *= FAR.foe; FRAME.size *= FAR.foe; FRAME.step = FRAME.step.map((v) => v * FAR.foe); for (const id in FRAME.foe) FRAME.foe[id] = FRAME.foe[id].map((v) => v * FAR.foe);
+const [k, dx, dy] = FRAME.hero;
 // a point, or a box [x, y, width, ...], that goes with the sleuth
 export const withHero = ([x, y, ...sizes]) => [BOOT[0] + (x - BOOT[0]) * k + dx, BOOT[1] + (y - BOOT[1]) * k + dy, ...sizes.map((v) => v * k)];
 // under the foe's feet; a point given for the old mound, that goes with him
