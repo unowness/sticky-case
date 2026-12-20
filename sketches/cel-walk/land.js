@@ -84,7 +84,7 @@ void main() {
   vec3 c = mix(dye(floorPaint, own * 4, f.r), leaf[own], step(.5, f.b) * .9); c *= mix(1., .74, smoothstep(1.9, 2., d + torn.x * .8));      // off the path it is a tone darker: the eye stays on the way
   if (d < .86) c = floorPaint[own * 4] * .8; if (d < .76) c = dye(pathPaint, own * 4, p.g);
   for (int k = 0; k < 4; k++) if (gems[k].z > 0.) { float l = distance(g + torn * .16, gems[k].xy) / gems[k].z; if (l < 1.) c = mix(c, vec3(.93, .99, .96), l < .62 ? .82 : .4); }      // the crystal's light, two hard rings
-  float m = length(g - mark.xy), ring = .42 - mark.z * .3; if (mark.z < .6 && abs(m - ring) < .055) c = mark.w > 0. ? vec3(1., .98, .9) : vec3(.88, .28, .16);
+  float m = length(g - mark.xy), ring = .86 - mark.z * 1.1; if (mark.z < .6 && abs(m - ring) < .07) c = mark.w > 0. ? vec3(1., .98, .9) : vec3(.88, .28, .16);
   gl_FragColor = vec4(mix(c, fogInk, smoothstep(fogNear, fogFar, depth)), 1.);
 }` })); mesh.renderOrder = -10;
   return { mesh, uniforms };

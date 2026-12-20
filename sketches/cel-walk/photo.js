@@ -15,7 +15,7 @@ const white = new THREE.MeshBasicMaterial({ map: FRONT, transparent: true, alpha
 
 // What stands on the foot of a card is typed on a machine, not painted (the owner, 2026-12-17: «надпись на фотографиях … печатным моноширинным … помельче»), and large enough to be read (the same day: «Тексты на фотках слишком маленькие»): every sign `EM` of its height wide.
 // `pt`: its height, in points of the card; `em`: the step from one sign to the next, for a narrow card a little closer.
-function typed(text, pt, colour, em = EM) {
+export function typed(text, pt, colour, em = EM) {
   const K = 8, n = document.createElement('canvas'), w = Math.ceil(text.length * pt * em + 4), h = Math.ceil(pt * 1.4); n.width = w * K; n.height = h * K; const x = n.getContext('2d'); x.scale(K, K); x.font = `700 ${pt}px ${TYPE}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = x.strokeStyle = colour; [...text].forEach((c, k) => x.fillText(c, w / 2 + (k - (text.length - 1) / 2) * pt * em, h / 2));      // no outline: on bold letters it filled the eyes of the e (the critic, 2026-12-17)
   const t = new THREE.CanvasTexture(n); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
 }

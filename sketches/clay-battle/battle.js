@@ -21,7 +21,9 @@ import { makeFallen } from './fallen.js';
 import { makeAim } from './aim.js';
 import { makeSounds } from './sounds.js';
 import { makeSpace } from './music.js';
-import { CHAMBERS, DUCK, FULL, SHOT, THINGS, aimed, deal, makeFight, spoils } from './rules.js';
+import { CHAMBERS, DUCK, FULL, LOAD, SHOT, THINGS, aimed, deal, makeFight, spoils } from './rules.js';
+import { kitArt, makeKit } from './kit.js';
+import { IDS } from './trinkets.js';
 // Opened by the map (?map=1, sketches/cel-walk): it waits to be called, and hands the sleuth back when one of the two is down.
 const HOST = new URLSearchParams(location.search).has('map') && parent !== window ? parent : null;
 
@@ -80,10 +82,11 @@ async function show(...list) {
 
 // ---------- the fight ----------
 const POCKETS = ['stone', 'coffee', 'skull', 'flask', 'clock', 'stone', 'coffee'];      // in his pockets when nobody sent him from the map
+const kit = makeKit(ui, await kitArt()), flash = (id) => { if (id && kit.flash(id)) sounds.play('glint'); };      // the trinkets he wears (kit.js); one that bends a rule jumps
 let duel = makeFight(FIRST); const s = { busy: false, next: null, hits: 0, misses: 0, guard: false, duckTo: 0, ducked: false };
 let lost = 0, torn = 0, sky = 0, skyRed = false, angle = 0, angleTo = 0, kick = 0, press = 0, hpJump = 0, blowJump = 0, flare = 0, melting = false; let map = 0; const flights = [], set = { x: 0, to: 0 }, gone = { x: 0, to: 0 };      // `set`: how far the scenery is struck; `gone`: the television has left
 // a new fight: another place, another foe; the sleuth and the interface stay
-function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand) { loot.hide(); tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; ui.setHp(hp); ui.setBlow(duel.blow); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); if (stage.boss) comeOut(); }
+function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand, worn = (Q.get('kit') || '').split(',').filter((k) => IDS.includes(k)), spent = []) { loot.hide(); tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map, worn, spent); kit.set(worn); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; ui.setHp(hp); ui.setBlow(duel.blow); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); if (stage.boss) comeOut(); }
 // The face in the corner was never his: the picture turns, the set shakes, jumps down and stands before him.
 async function comeOut() {
   s.busy = true; const id = duel; await wait(900); if (duel !== id) return; sounds.play('static'); stage.tv.show('foe-calm'); channel = 'foe-calm'; queue++; tvJump = 1; await wait(900); if (duel !== id) return; tvJump = 1.4; stage.tv.show('foe-grin'); channel = 'foe-grin'; sounds.play('foe'); await wait(500); if (duel !== id) return;
@@ -155,8 +158,8 @@ async function strike(v) {
   // his own drawing of the blow lands a size too large round the point it hits, settles, and only then the sleuth flies back
   const b = stage.blow, at = f.strike.at; stage.strike(true); for (const k of [1.14, 0.97, 1]) { b.sx = b.sy = k; b.dx = (at[0] - b.x) * (1 - k); b.dy = (at[1] - b.y) * (1 - k); if (k === 1.14) { kick = 1; if (!safe) impact(70); } await wait(k === 1 ? 230 : 70); }
   stage.strike(false); foe.sx = foe.sy = 1; foe.dx = foe.dy = lean = 0; }
-  if (safe) { sounds.play('dodge'); show(['me-proud', 1000], ['me']); await say('miss', 420); } else {
-    const left = duel.take(v); hero.show('struck'); ui.setHp(left); hpJump = 1; kick = 1.5; sounds.play('hurt'); sky = 1.25; skyRed = true; sounds.play('flip'); if (stage.boss) torn = 1.3; show(['me-dizzy', 1000], [left ? 'me-mad' : 'me-scared', 800], ['me']); ui.pop(flip(HURT[0]), HURT[1], v, 1.15, true); impact(); await hatOff(!left); if (!left) return downMe(); ready();
+  if (safe) { sounds.play('dodge'); show(['me-proud', 1000], ['me']); const healed = duel.dodged(); if (healed) { flash('duck'); ui.setHp(duel.hp); hpJump = 1; } await say('miss', 420); } else {
+    const left = duel.take(v); if (duel.eased) { flash('star'); v -= duel.eased; } if (duel.saved) flash('coin'); if (duel.rules.pain) flash('sauce'); hero.show('struck'); ui.setHp(left); hpJump = 1; kick = 1.5; sounds.play('hurt'); sky = 1.25; skyRed = true; sounds.play('flip'); if (stage.boss) torn = 1.3; show(['me-dizzy', 1000], [left ? 'me-mad' : 'me-scared', 800], ['me']); ui.pop(flip(HURT[0]), HURT[1], v, 1.15, true); impact(); await hatOff(!left); if (!left) return downMe(); ready();
   }
   ui.setBlow(duel.blow); sounds.play('flip');
 }
@@ -170,7 +173,7 @@ async function hatOff(lost) {       // up off his head, over, and back on it: se
 // One tap made too early is kept and done next, so that a quick thumb is never ignored.
 async function act(f, keep) { if (s.busy) { if (keep) s.next = f; return; } s.busy = true; idle = 0; try { await f(); } finally { s.busy = false; } if (s.next) { const n = s.next; s.next = null; act(n); } }
 const shoot = (how = 'sure') => act(async () => {
-  press = 1; const r = duel.shoot(how); if (!r) { sounds.play('dry'); show(['me-scared', 500], ['me']); await wait(160); return; }       // a dry click: turn the drum
+  press = 1; const r = duel.shoot(how); if (r) { how = r.how; if (r.lucky) flash('horseshoe'); if (r.stuck) { flash('gum'); ui.setBlow(duel.blow, duel.blow === 1); blowJump = 1; } } if (!r) { sounds.play('dry'); show(['me-scared', 500], ['me']); await wait(160); return; }       // a dry click: turn the drum
   angleTo -= 60; hero.show('recoil'); kick = 0.6; sounds.play('shot'); show(['me-fire']); setTimeout(() => { if (hero.now === 'recoil') ready(); }, 330);
   const to = FACE(); if (how === 'graze') to[0] += 22; await fly({ dart: stage.dart(), from: [MUZZLE[0] + SET.step[0] * grown.x, MUZZLE[1] + SET.step[1] * grown.x], to, ms: 190, small: 0.42, turn: Math.atan2(MUZZLE[1] - to[1], to[0] - MUZZLE[0]), stay: how === 'graze' ? 0 : 420 }); sounds.play('stuck'); if (stage.boss) { tvJump = 1; ui.stick(); } await hurtFoe(r.hurt, how); await after();
 }, true);
@@ -179,14 +182,14 @@ const throwThing = (from, vx, vy) => act(async () => {
   const thing = bag.take(); back = [0, 0]; hero.show('throw'); sounds.play('throw'); show(['me-fire']); setTimeout(() => { if (hero.now === 'throw') ready(); }, 420);
   const speed = Math.hypot(vx, vy), reach = Math.min(1, speed / 0.9), short = reach < 0.45, [fx, cy] = CHEST(), cx = flip(fx), y = from[1] + (cy - from[1]) * (short ? 0.45 : 1), x = from[0] + vx / -vy * (from[1] - y), good = !short && Math.abs(x - cx) < 84;
   await fly({ thing, big: thing.g.scale.x, from, to: good ? [x, y] : [x, y - (short ? -40 : 90)], ms: 380, small: 0.34, spin: -7 * Math.sign(vx || 1), arc: 40 }); bag.drop(thing);
-  if (good) { const r = duel.toss(thing.kind, speed > 1.6); sounds.play('land', thing.kind); const hit = hurtFoe(r.hurt, r.twice ? 'crit' : thing.kind === 'stone' ? 'hit' : 'own'); await (duel.foe && LANDS[thing.kind](r)); await hit; if (r.free && duel.foe) { foe.show('wait'); foe.dx = 0; return refill(); } } else { s.misses++; sounds.play('miss'); show(['foe-grin', 900], ['me']); await wait(300); }
+  if (good) { const r = duel.toss(thing.kind, speed > 1.6); sounds.play('land', thing.kind); if (thing.kind === 'stone' && duel.rules.stone) flash('sling'); if (r.lit) flash('matches'); if (r.twice && duel.rules.hates > 2) flash('lens'); const hit = hurtFoe(r.hurt, r.twice ? 'crit' : thing.kind === 'stone' ? 'hit' : 'own'); await (duel.foe && LANDS[thing.kind](r)); await hit; if (r.free && duel.foe) { foe.show('wait'); foe.dx = 0; return refill(); } } else { s.misses++; sounds.play('miss'); show(['foe-grin', 900], ['me']); await wait(300); }
   await after(); await refill();
 });
 const refill = async () => { if (!bag.size && !HOST) { await wait(500); bag.fill(deal(POCKETS, Math.random).hand); } };      // only when nobody sent him: the page by itself never runs dry
 // The thing in his hand, used on himself: it flies to his mouth and he drinks. Coffee is quick, a flask costs a move. What cannot be drunk, or is not needed, only shakes.
 const LIPS = withHero([128, 366]);
 const drink = () => act(async () => {
-  const r = duel.use(bag.kinds()[0]); if (!r) { refuse = 1; sounds.play('dry'); return; } const thing = bag.take(), to = [flip(LIPS[0] + SET.step[0] * grown.x), LIPS[1] + SET.step[1] * grown.x]; back = [0, 0]; sounds.play('grab');
+  const r = duel.use(bag.kinds()[0]); if (!r) { refuse = 1; sounds.play('dry'); return; } if (r.hot) flash('thermos'); const thing = bag.take(), to = [flip(LIPS[0] + SET.step[0] * grown.x), LIPS[1] + SET.step[1] * grown.x]; back = [0, 0]; sounds.play('grab');
   await fly({ thing, big: thing.g.scale.x, from: [thing.x, thing.y], to, ms: 300, small: 0.5, spin: HANDED ? -1.7 : 1.7, tumble: 0, arc: 60 }); show(['me-drink', 1200], ['me']); sounds.play(r.kind === 'coffee' ? 'sip' : 'drink'); for (let k = 0; k < 5; k++) { thing.g.position.y += k % 2 ? -5 : 5; await wait(85); } bag.drop(thing); ready();
   ui.setHp(duel.hp); hpJump = 0.7; sounds.play('flip'); const told = say(`heal${r.heal}`, 800); await wait(320); if (!r.free) await after(); await told; await refill();
 });
@@ -210,12 +213,12 @@ addEventListener('pointermove', (e) => {
   if (!hold || e.pointerId !== hold.id) return; const p = point(e);
   if (hold.kind === 'look') view.to = Math.max(-32, Math.min(32, hold.from + (p[0] - hold.p[0]) * (LEFTY ? -0.5 : 0.5)));
   if (hold.kind === 'stone') { hold.at = p; hold.trail.push([e.timeStamp, ...p]); if (hold.trail.length > 24) hold.trail.shift(); }
-  if (hold.kind === 'drum') { if (!hold.turning && Math.hypot(p[0] - hold.p[0], p[1] - hold.p[1]) < 12) return; hold.turning = true; const a = turnOf(p); let d = a - hold.a; if (d > 180) d -= 360; if (d < -180) d += 360; hold.a = a; hold.sum += d; angle += d; angleTo += d; while (Math.abs(hold.sum) >= 60) { hold.sum -= Math.sign(hold.sum) * 60; if (!s.busy && duel.load()) { hold.loaded++; press = 0.5; sounds.play('load'); } } }
+  if (hold.kind === 'drum') { if (!hold.turning && Math.hypot(p[0] - hold.p[0], p[1] - hold.p[1]) < 12) return; hold.turning = true; const a = turnOf(p); let d = a - hold.a; if (d > 180) d -= 360; if (d < -180) d += 360; hold.a = a; hold.sum += d; angle += d; angleTo += d; while (Math.abs(hold.sum) >= 60) { hold.sum -= Math.sign(hold.sum) * 60; if (!s.busy && duel.load()) { hold.loaded++; press = 0.5; sounds.play('load'); if (duel.loading === LOAD + 1) flash('loader'); } } }
 });
 addEventListener('pointerup', (e) => {
   if (!hold || e.pointerId !== hold.id) return; const h = hold; hold = null;
   if (h.kind === 'look') view.to = 0;
-  if (h.kind === 'drum') { if (!h.turning) shoot(s.busy ? 'sure' : aimed(performance.now() - h.t)); else { angleTo = Math.round(angleTo / 60) * 60; duel.top = ((Math.round(-angleTo / 60) % CHAMBERS) + CHAMBERS) % CHAMBERS; ready(); if (h.loaded) act(after); } }
+  if (h.kind === 'drum') { if (!h.turning) { const ms = performance.now() - h.t, how = s.busy ? 'sure' : aimed(ms, duel.worn); if (how === 'crit' && aimed(ms) !== 'crit') flash('monocle'); shoot(how); } else { angleTo = Math.round(angleTo / 60) * 60; duel.top = ((Math.round(-angleTo / 60) % CHAMBERS) + CHAMBERS) % CHAMBERS; ready(); if (h.loaded) act(after); } }
   if (h.kind === 'stone') { const end = h.trail.at(-1)[0], still = e.timeStamp - end > 90, [t0, x0, y0] = still ? h.trail.at(-1) : h.trail.find((q) => end - q[0] < 120), ms = Math.max(8, end - t0), vx = (h.at[0] - x0) / ms, vy = (h.at[1] - y0) / ms; if (vy < -0.25) throwThing(h.at, vx, vy); else if (e.timeStamp - h.trail0 < 380 && Math.hypot(h.at[0] - h.p[0], h.at[1] - h.p[1]) < 14) { ready(); drink(); } else { ready(); back = [h.at[0] - h.p[0], h.at[1] - h.p[1]]; } }
 });
 addEventListener('pointercancel', () => { if (hold?.kind === 'stone') ready(); if (hold?.kind === 'look') view.to = 0; hold = null; });
@@ -260,7 +263,7 @@ function frame(now) {
   // the thing in the hand: under the finger, or rolling back to its place
   if (hold?.kind === 'stone') back = [hold.at[0] - hold.p[0], hold.at[1] - hold.p[1]]; else { const k = Math.exp(-dt * 14); back = [back[0] * k, back[1] * k]; }
   if (bag.orbit) nextB.forEach((b, k) => { const p = bag.where(k + 1), on = !!p && p[2] > -0.3; b.style.display = on ? '' : 'none'; if (on) Object.assign(b.style, { left: p[0] - 27 + 'px', top: p[1] - 27 + 'px' }); });      // on the ring the buttons go with their things; one behind the hand is not to be pressed
-  label(); bag.frame(dt, [back[0] + Math.sin(now / 22) * refuse * 7, back[1]], hold?.kind === 'stone', away.x, calmMotion ? 0 : tw, duel.hp < FULL && !s.busy); loot.frame(dt, beat); cry.frame(dt, beat, calmMotion ? 0 : 2.6); title?.frame(dt, beat, 0); hitIn.frame(dt, beat, calmMotion || duel.blow > 1 ? 0 : 1); for (const k in SAY) SAY[k].frame(dt, beat, calmMotion ? 0 : 1.2); ranks.frame(dt, beat, calmMotion ? 0 : 1.2); fallen.frame(dt, beat); stage.flakes.frame(dt);
+  kit.g.visible = !melting && !fallen.on && !loot.on; kit.frame(dt); label(); bag.frame(dt, [back[0] + Math.sin(now / 22) * refuse * 7, back[1]], hold?.kind === 'stone', away.x, calmMotion ? 0 : tw, duel.hp < FULL && !s.busy); loot.frame(dt, beat); cry.frame(dt, beat, calmMotion ? 0 : 2.6); title?.frame(dt, beat, 0); hitIn.frame(dt, beat, calmMotion || duel.blow > 1 ? 0 : 1); for (const k in SAY) SAY[k].frame(dt, beat, calmMotion ? 0 : 1.2); ranks.frame(dt, beat, calmMotion ? 0 : 1.2); fallen.frame(dt, beat); stage.flakes.frame(dt);
   for (const f of [...flights]) {
     f.t = Math.min(1, f.t + dt * 1000 / f.ms); const k = f.t, x = f.from[0] + (f.to[0] - f.from[0]) * k, y = f.from[1] + (f.to[1] - f.from[1]) * k - Math.sin(k * Math.PI) * (f.arc || 0), z = 1 + (f.small - 1) * k;
     if (f.dart) { f.dart.position.set(x, -y, 0); f.dart.scale.setScalar(z); f.dart.rotation.z = f.turn; } else { const { g, turn } = f.thing; g.position.set(x, -y, 0); g.scale.setScalar(z * f.big); turn.rotation.z = 0.1 + f.spin * k; turn.rotation.x = -k * (f.tumble ?? 5); }
@@ -278,13 +281,13 @@ function draw() {
 }
 // ---------- the map's side of it ----------
 async function blizzard(from, to) { if (calmMotion) { crt.snow.value = to; await wait(120); return; } for (let k = 0; k <= 5; k++) { crt.t.value = Math.random() * 90; crt.snow.value = from + (to - from) * k / 5; await wait(55); } crt.snow.value = to > 0.5 ? 1 : 0; }
-async function leave(how, taken = null) { await blizzard(0, 1); HOST.postMessage({ fight: how, hp: duel.hp, things: taken ? [...bag.kinds(), taken] : bag.kinds(), taken, time: duel.time }, location.origin); awake = false; }
+async function leave(how, taken = null) { await blizzard(0, 1); HOST.postMessage({ fight: how, hp: duel.hp, things: taken ? [...bag.kinds(), taken] : bag.kinds(), taken, time: duel.time, spent: duel.used() }, location.origin); awake = false; }
 if (HOST) addEventListener('message', async (e) => {
   if (e.source !== HOST || e.origin !== location.origin) return; if (e.data.fx) { look(null, chosenFx(e.data.fx)); return; }      // the switches turned in Settings on the map
-  if (!e.data.foe) return; const { foe: id, hp, things } = e.data; map = e.data.map || 0;
-  ready(); ranks.hide(); stage.hat.g.visible = false; aside.to = aside.x = away.to = away.x = 0; s.next = null; enter(id, hp, things); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } await blizzard(1, 0);
+  if (!e.data.foe) return; const { foe: id, hp, things, kit: worn = [], spent = [] } = e.data; map = e.data.map || 0;
+  ready(); ranks.hide(); stage.hat.g.visible = false; aside.to = aside.x = away.to = away.x = 0; s.next = null; enter(id, hp, things, worn, spent); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } await blizzard(1, 0);
 });
 if (Q.has('end')) (async () => { for (;;) { await fallen.show(sounds.play); fallen.hide(); } })();      // ?end: the end of a run by itself
 requestAnimationFrame(frame); HOST?.postMessage({ fight: 'ready' }, location.origin);
-window.fight = { drink, loot, shove, enterMap: (n) => { map = n; }, grown, enter, SCENES, SAY, ranks, fallen, downMe, AT, lean: (v) => { lean = v; }, s, get duel() { return duel; }, shoot, throwThing, duck, cool, bag, hero, foe, stage, ui, set, look, show, tv: () => channel, fx: () => look.f };
+window.fight = { kit, drink, loot, shove, enterMap: (n) => { map = n; }, grown, enter, SCENES, SAY, ranks, fallen, downMe, AT, lean: (v) => { lean = v; }, s, get duel() { return duel; }, shoot, throwThing, duck, cool, bag, hero, foe, stage, ui, set, look, show, tv: () => channel, fx: () => look.f };
 window.sketchReady = true; window.clipStep = () => {};

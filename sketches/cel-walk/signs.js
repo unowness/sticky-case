@@ -5,12 +5,12 @@ import { clay, knead } from '../clay-battle/clay.js';
 import { makeThing } from '../clay-battle/things.js';
 
 const R = 17, TIP = 33, ROOM = 54;      // the drop and its point; how far two of them keep apart; points
-export function makeSigns(ui, { W, lefty, colours, inks, press, calm, label, free: [underTv, TOP], foot: [overClock, FOOT], side: SIDE }) {
+export function makeSigns(ui, { W, lefty, colours, inks, press, felt, give, calm, label, free: [underTv, TOP], under = () => 0, foot: [overClock, FOOT], side: SIDE }) {
   const drop = new THREE.Shape(); drop.moveTo(0, TIP); drop.bezierCurveTo(5, 24, R, 14, R, 0); drop.absarc(0, 0, R, 0, Math.PI, true); drop.bezierCurveTo(-R, 14, -5, 24, 0, TIP);
   const geo = knead(new THREE.ExtrudeGeometry(drop, { depth: 6, bevelThickness: 4, bevelSize: 3, bevelSegments: 4, curveSegments: 14 }), 0.9, 15), mats = Object.fromEntries(Object.entries(colours).map(([p, c]) => [p, clay(c, { dent: 0.3 })]));
   let all = [];
-  // under the television and over the clock it has less room than at the other side
-  const flip = (x) => (lefty ? W - x : x), top = (x) => (flip(x) < 172 ? underTv : TOP);      // beside the clock it stands apart from it, or else over it
+  // under the television and over the clock it has less room than at the other side, and less again under what he wears (`under`: the column below his heart, kit.js; far enough for a point that looks up, 38, its float and some air)
+  const flip = (x) => (lefty ? W - x : x), top = (x) => (flip(x) < 84 ? Math.max(underTv, under()) : flip(x) < 172 ? underTv : TOP);      // beside the clock it stands apart from it, or else over it
   const clear = (s) => { if (s.ty <= overClock || flip(s.tx) >= 194) return; if (flip(s.tx) > 150) s.tx = flip(194); else s.ty = overClock; };
   return {
     // a new map: its crystals, the country each stands in
@@ -18,7 +18,7 @@ export function makeSigns(ui, { W, lefty, colours, inks, press, calm, label, fre
       for (const s of all) { ui.root.remove(s.g); s.b.remove(); }
       all = list.map(({ c, place }) => {
         const g = ui.spot(W / 2, 400, 20), turn = new THREE.Group(), gem = makeThing('crystal', inks), b = document.createElement('button'); ui.mesh(geo, mats[place], turn, 0, 0, -6); gem.scale.setScalar(0.42); gem.position.z = 12; g.add(turn, gem); g.visible = false; g.scale.setScalar(0.001);
-        Object.assign(b.style, { left: '-29px', top: '-29px', width: '58px', height: '58px', display: 'none' }); b.setAttribute('aria-label', label(place)); b.onclick = () => { s.hop = 1; press(c); }; document.querySelector('.phone').append(b);
+        Object.assign(b.style, { left: '-29px', top: '-29px', width: '58px', height: '58px', display: 'none' }); b.setAttribute('aria-label', label(place)); b.drawn = [22, 22]; b.felt = felt; b.onclick = () => { s.hop = 1; press(c); }; document.querySelector('.phone').append(b);
         const s = { c, g, turn, gem, b, x: W / 2, y: 400, size: 0, hop: 0, at: 0 }; return s;
       });
     },
@@ -30,11 +30,11 @@ export function makeSigns(ui, { W, lefty, colours, inks, press, calm, label, fre
         // from him to the edge, along the way to it
         let k = Math.min(ux > 0 ? (W - SIDE - at[0]) / ux : ux < 0 ? (SIDE - at[0]) / ux : 1e9, uy > 0 ? (FOOT - at[1]) / uy : uy < 0 ? (TOP - at[1]) / uy : 1e9); s.tx = at[0] + ux * k; s.ty = Math.max(top(s.tx), at[1] + uy * k); clear(s); s.angle = Math.atan2(-ux, -uy); s.big = 1.16 - Math.min(1, Math.max(0, (far - 8) / 26)) * 0.34; shown.push(s);
       }
-      shown.sort((a, b) => a.ty - b.ty || a.tx - b.tx); for (let n = 0; n < 3; n++) for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) { const a = shown[i], b = shown[j], d = Math.hypot(a.tx - b.tx, a.ty - b.ty); if (d >= ROOM) continue; const level = Math.max(a.ty, b.ty) > FOOT - 4 || (a.tx > SIDE + 4 && a.tx < W - SIDE - 4), o = (ROOM - d) / 2 + 1; if (level) { const q = a.tx <= b.tx ? 1 : -1; a.tx = Math.max(SIDE, a.tx - o * q); b.tx = Math.min(W - SIDE, b.tx + o * q); } else { a.ty -= o; b.ty += o; } }
+      shown.sort((a, b) => a.ty - b.ty || a.tx - b.tx); for (let n = 0; n < 3; n++) for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) { const a = shown[i], b = shown[j], d = Math.hypot(a.tx - b.tx, a.ty - b.ty); if (d >= ROOM) continue; const level = Math.max(a.ty, b.ty) > FOOT - 4 || (a.tx > SIDE + 4 && a.tx < W - SIDE - 4), o = (ROOM - d) / 2 + 1; if (level) { const q = a.tx <= b.tx ? 1 : -1; a.tx = Math.max(SIDE, a.tx - o * q); b.tx = Math.min(W - SIDE, b.tx + o * q); } else { a.ty = Math.max(top(a.tx), a.ty - o); b.ty += o; } }
       for (const s of all) {
         s.size += ((s.want ? 1 : 0) - s.size) * (1 - Math.exp(-dt * 12)); s.hop *= Math.exp(-dt * 6); const on = s.size > 0.04; s.g.visible = on; if (s.b.style.display !== (s.want ? '' : 'none')) s.b.style.display = s.want ? '' : 'none'; if (!on) { s.fresh = true; continue; }
         if (s.want) { const k = s.fresh || calm ? 1 : 1 - Math.exp(-dt * 16); s.fresh = false; s.x += (s.tx - s.x) * k; s.y += (s.ty - s.y) * k; s.at += Math.atan2(Math.sin(s.angle - s.at), Math.cos(s.angle - s.at)) * k; const to = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px)`; if (s.b.style.transform !== to) s.b.style.transform = to; }
-        s.g.position.set(s.x, -s.y, 20); s.g.scale.setScalar(Math.max(0.001, s.size * s.big * (1 + s.hop * 0.3))); s.turn.rotation.z = s.at + (calm ? 0 : Math.sin(beat * 0.31 + s.c.x) * 0.04); s.gem.rotation.y = calm ? 0.4 : beat * 0.09;
+        s.g.position.set(s.x, -s.y, 20); s.g.scale.setScalar(Math.max(0.001, s.size * s.big * (1 + s.hop * 0.3) * (1 - 0.18 * give(s.b)))); s.turn.rotation.z = s.at + (calm ? 0 : Math.sin(beat * 0.31 + s.c.x) * 0.04); s.gem.rotation.y = calm ? 0.4 : beat * 0.09;
       }
     } };
 }
