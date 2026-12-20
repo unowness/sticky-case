@@ -19,7 +19,7 @@ import { dyeWords, makeWord, putOut, wideOf } from './letters.js';
 import { makeRanks } from './rank.js';
 import { makeFallen } from './fallen.js';
 import { makeAim } from './aim.js';
-import { SAYS, SIGNS, makeSign } from './sign.js';
+import { SAYS, makeSign } from './sign.js';
 import { makeSounds } from './sounds.js';
 import { makeSpace } from './music.js';
 import { CHAMBERS, DUCK, FULL, LOAD, SHOT, THINGS, aimed, deal, makeFight, spoils } from './rules.js';
@@ -42,7 +42,7 @@ const AT = { tv: [flip(tvX + tvW / 2) - tvW / 2, tvY0, tvW, tvH], hp: [flip(FRAM
 
 const glass = makeScreen(W, H), { phone } = glass;
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: Q.has('still') }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setPixelRatio(3); renderer.setSize(W, H, false); renderer.autoClear = false; phone.append(renderer.domElement); glass.attach(renderer);
-const SIGN = asks('sign').find((k) => SIGNS.includes(k));      // the one moment of a fight (sign.js): it waits for the owner's pick, and without it a held shot is aimed, as ever
+const AIMS = asks('sign').includes('off');      // the glint of the one moment (sign.js), the owner's pick of 2026-12-20; ?sign=off: no moment, a held shot is aimed, as it was, for the bots' comparison
 const FIRST = SCENES[Q.get('foe')] ? Q.get('foe') : 'garden', stage = await makeStage(W, H, FIRST, LEFTY), ui = makeClay(W, H, stage.tv.rt.texture, AT, true), bag = makeBag(ui, AT.stone, FRAME.wait.map(([x, y, ...rest]) => [swap(x), y, ...rest]), HANDED ? 1 : -1, Q.get('queue') === 'rows' ? null : ORBIT[Q.get('queue')] || ORBIT.orbit), voice = makeVoice(Q.has('mute')), space = Q.has('mute') ? null : makeSpace(HOST?.music, Q.get('music')), sounds = makeSounds(Q.has('mute'), space), aim = makeAim(ui);
 
 // ---------- what is shouted: with the stage, in its pixels and its paints ----------
@@ -69,7 +69,7 @@ let shouting = 0; const say = async (name, ms) => {
 const crt = makeCrt(W, H);
 let pal = PALETTES.alley;
 function look(p, f) { if (p) { pal = PALETTES[p]; stage.paint(pal); ui.paint(pal); crt.dark(pal.ink); dyeWords(pal); health.paint(pal); look.p = p; } if (f) { stage.cut(crt.use(f).cut); look.f = f; } document.querySelectorAll('.lab button').forEach((b) => b.classList.toggle('on', b.dataset.k === stage.now || b.dataset.k === look.f)); }
-if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const k in SCENES) b(k, SCENES[k].name, () => { if (!s.busy) begin(k); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => look(null, k)); switches(lab, [['sign', SIGN || '', [['', 'AIM BY HOLDING'], ['lamp', 'LAMP'], ['glint', 'GLINT'], ['hash', 'HASH #']]], ['far', `${FARS.indexOf(FAR)}`, [['1', 'STEP BACK'], ['2', 'FURTHER'], ['3', 'FURTHEST'], ['0', 'AS IT WAS']]]]); document.body.append(lab); const island = document.createElement('i'); island.className = 'island'; phone.append(island); }
+if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const k in SCENES) b(k, SCENES[k].name, () => { if (!s.busy) begin(k); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => look(null, k)); switches(lab, [['sign', AIMS ? 'off' : '', [['', 'GLINT'], ['off', 'AIM BY HOLDING']]], ['far', `${FARS.indexOf(FAR)}`, [['1', 'STEP BACK'], ['2', 'FURTHER'], ['3', 'FURTHEST'], ['0', 'AS IT WAS']]]]); document.body.append(lab); const island = document.createElement('i'); island.className = 'island'; phone.append(island); }
 look(null, chosenFx(Q.get('fx')));      // the address, else the player's two switches (crt.js)
 
 // ---------- the television: whose face is on, with a breath of snow between ----------
@@ -106,7 +106,7 @@ async function comeOut() {
   const id = duel; await wait(900); if (duel !== id) return; sounds.play('static'); stage.tv.show('foe-calm'); channel = 'foe-calm'; queue++; tvJump = 1; await wait(900); if (duel !== id) return; tvJump = 1.4; stage.tv.show('foe-grin'); channel = 'foe-grin'; sounds.play('foe'); await wait(500); if (duel !== id) return;
   grown.to = 1; naming('set'); lives(); ui.limbs.visible = true; sounds.play('throw'); await wait(620); if (duel !== id) return; kick = 1.6; tvJump = 1; sounds.play('fall', 'set'); impact(80); await wait(500);
 }
-const moment = SIGN ? makeSign({ kind: SIGN, W, H, ui, stage, over, sounds, calm: calmMotion, at: AT.drum }) : null;      // with no switch there is none, and every line that asks for it is passed over
+const moment = AIMS ? null : makeSign({ W, H, ui, sounds, calm: calmMotion, at: AT.drum });      // with ?sign=off there is none, and every line that asks for it is passed over
 const begin = (...how) => { enter(...how); if (stage.boss) act(comeOut); };      // a fight that nothing else is waiting for
 begin(FIRST);
 const fly = (o) => new Promise((done) => flights.push({ t: 0, done, ...o }));
@@ -218,7 +218,7 @@ const drink = () => act(async () => {
 
 // ---------- the thumb ----------
 const button = (label, x, y, r) => { const b = document.createElement('button'); b.setAttribute('aria-label', label); Object.assign(b.style, { left: x - r + 'px', top: y - r + 'px', width: r * 2 + 'px', height: r * 2 + 'px' }); phone.append(b); return b; };
-const drumB = button(SIGN ? `Fire: tap. A tap ${SAYS[SIGN]} is a critical shot. Turn to reload` : 'Fire: tap, or hold and let go when the beads meet the ring. Turn to reload', AT.drum[0], AT.drum[1], DR), handB = button('', AT.stone[0], AT.stone[1], SR);
+const drumB = button(AIMS ? 'Fire: tap, or hold and let go when the beads meet the ring. Turn to reload' : `Fire: tap. A tap ${SAYS} is a critical shot. Turn to reload`, AT.drum[0], AT.drum[1], DR), handB = button('', AT.stone[0], AT.stone[1], SR);
 // the television opens Settings on the map's page, while the fight waits (walk.js)
 const settings = () => act(async () => { if (HOST) HOST.postMessage({ fight: 'settings' }, location.origin); }), choose = (k) => { if (closed() || hold || !bag.choose(k)) return; if (s.next?.hand) s.next = null; sounds.play('grab'); };      // what he had in mind for the other thing is forgotten
 const tvB = button('Settings', AT.tv[0] + AT.tv[2] / 2, AT.tv[1] + AT.tv[3] / 2, AT.tv[3] / 2); tvB.hidden = !HOST; tvB.onclick = (e) => { if (!e.detail) settings(); };      // the buttons are for a keyboard and a screen reader; a finger is found by `meant`

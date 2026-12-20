@@ -23,8 +23,9 @@ export const FRAME = { hero: [0.88, -31, -36.6], mound: [300, 448], land: 1.1, s
 export const LEFT = new URLSearchParams(location.search).has('mirror');
 // what the address of the fight's page, or of the map's that opened it, says under a name
 export const asks = (name) => [location, ...(parent !== window ? [parent.location] : [])].map((l) => new URLSearchParams(l.search).get(name)).filter((v) => v !== null);
-// At the owner's own distance (0) the drum of a left hand lies over the toe of his near boot, and it is his layout: ?lift=30 raises the sleuth alone by so many points, for a left hand only, till he says
-const LIFT = LEFT ? Math.max(0, Math.min(60, Number(asks('lift')[0]) || 0)) : 0;
+// At the owner's own distance (0) the drum of a left hand lay over the toe of his near boot: for a left hand only the sleuth stands so many points higher (sheet 1049, S2·B, the owner's pick of
+// 2026-12-20; the dart then lies on the Gardener's shears, and he took it so). A right hand is as it was.
+const LIFT = LEFT ? 36 : 0;
 export const FARS = [
   { him: 1, foe: 1, boot: [0, -LIFT], mound: [300, 448] },
   { him: 0.84, foe: 0.87, boot: [0, -14], mound: [300, 478] },

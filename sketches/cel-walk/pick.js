@@ -19,9 +19,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)), BREATH = 120, GLANCE
 // `r`: the radius of a place; `at`: its middle; `name`: the line the name stands on, from, to, how it is aligned (-1 left, 0 middle); `say`: where the typed rule begins, how it is
 // aligned, how many signs a line holds, its height in points; `hit`: the box a finger may press, round the place's middle. Everything of an offer lies at one depth, the glass's
 // own (Z), so that a point here is a point of the screen: at three depths the clay camera spread the dents 11 % from the middle and the names 4 % (frame-critic, 2026-12-19).
-// The stack stands on the axis, clear of the column he wears, every rule but the shortest in two lines.
+// The stack stands clear of the column he wears, every rule but the shortest in two lines. Its margins to the screen's two edges are even, measured on the longest names, which fill
+// their line: 64 at the left from the place's rim, 63 at the right from the name's end (the owner's two boxes on a screenshot, 2026-12-21: the left was empty and the names ran to the edge;
+// they were 79 and 28). Long names are drawn a little narrower for it, never smaller (letters.js).
 export const Z = 4;
-const L = { r: 44, at: (k) => [123, 340 + k * 122], name: ([x, y]) => [[x + 62, y - 4], [x + 242, y - 20], -1], say: ([x, y]) => [x + 62, y + 20, -1], wide: 18, pt: 16, hit: [-56, -61, 314, 122] };
+const L = { r: 44, at: (k) => [108, 340 + k * 122], name: ([x, y]) => [[x + 62, y - 4], [x + 222, y - 18.2], -1], say: ([x, y]) => [x + 62, y + 20, -1], wide: 18, pt: 16, hit: [-56, -61, 314, 122] };
 export const TOP = L.at(0)[1] - L.r - 4;      // where the stack begins: what is said of a worn trinket meanwhile stands over it
 // a rule in lines of at most `n` signs, broken between words; as few lines as it needs, and those as even as they can be, so that no word is left alone on the last
 function lines(text, n) {

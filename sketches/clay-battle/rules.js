@@ -13,12 +13,13 @@ export const FOES = {
 };
 // The same four are harder on every map of a run: health times, blow plus. Maps 2 and 3 were 1.3/+1 and 1.6/+3 till 2026-12-19: with four trinkets picked at random the average bot won 89 % of runs, so the rooms get heavier faster than the picks make him strong. Now, with four random picks: average 62 %, late 1 %, sharp 99 %; with none the average one wins 28 % (duel.mjs). With the second batch in the offer (2026-12-20) the average one wins 57 %.
 export const HARDER = [{ hp: 1, blow: 0 }, { hp: 1.6, blow: 2 }, { hp: 2.1, blow: 3 }];
-// A quick tap is a sure shot. A held one is aimed: the ring closes on him in `close` ms; let go within `sharp` of that moment and
-// it is a critical hit, within `fair` a common one; later the hand begins to shake and the dart only grazes him.
+// A tap is a sure shot, and now and then there is a MOMENT, a glint over the drum (sign.js), in which a tap is a critical one; holding does nothing. The owner, 2026-12-20: «максимум, что можно
+// позволить, там в центре барабана светяшку какую-нибудь или блик по барабану … нет смысла переусложнять»; the glint is his pick of sheet 1049. `gap`: after so many ms of his own free time it comes,
+// at random between the two (while he is busy it waits, so whoever hammers on the drum never meets it); `lasts`: how long it stays; `grace`: a press so soon after its end still counts. The monocle makes
+// it last longer and come sooner, for a longer one alone is worth nothing: a second is enough for nearly every hand (duel.mjs); with the holster, which allows no critical shot, it never comes.
+// ?sign=off, as it was till then, for the bots' comparison: a held shot is aimed, the ring closes on him in `close` ms; let go within `sharp` of that moment and it is a critical hit, within `fair` a
+// common one; later the hand begins to shake and the dart only grazes him.
 export const SHOT = { sure: 2, hit: 3, crit: 5, graze: 1, hold: 160, close: 760, sharp: 75, fair: 190 };
-// Or, behind ?sign= (sign.js; the owner, 2026-12-20: «максимум, что можно позволить, там в центре барабана светяшку какую-нибудь … нет смысла переусложнять»), a shot is never aimed: holding does
-// nothing, a tap is a sure shot, and now and then there is a MOMENT, one sign of it, in which a tap is a critical one. `gap`: after so many ms of his own free time it comes, at random between the two (while he is busy
-// it waits, so whoever hammers on the drum never meets it); `lasts`: how long it stays; `grace`: a press so soon after its end still counts. The monocle makes it last longer and come sooner, for a longer one alone is worth nothing: a second is enough for nearly every hand (duel.mjs); with the holster, which allows no critical shot, it never comes.
 export const MOMENT = { gap: [700, 2000], lasts: 1000, grace: 90 };
 export function makeMoment(rnd, worn = []) {
   const k = rulesOf(worn), lasts = MOMENT.lasts * k.sharp, [a, z] = MOMENT.gap.map((v) => v / (1 + (k.sharp - 1) / 2)), next = () => a + rnd() * (z - a); let left = next(), on = 0, late = 0;

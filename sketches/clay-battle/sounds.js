@@ -7,8 +7,8 @@ export const EVENTS = {
   // the fight
   shot: null, stuck: null, dry: null, load: null, grab: null, throw: null, land: ['stone', 'flask', 'skull', 'clock', 'coffee'], miss: null, crit: null, time: null, burn: null,
   blow: ['garden', 'gate', 'clocks', 'hollow'], hurt: null, dodge: null, fall: null, spin: null, pose: null, glint: null, sip: null, shove: null, loot: null, take: null, duck: null,
-  // the one moment of ?sign= (sign.js), till he takes a kind
-  sign: ['lamp', 'glint', 'hash'],
+  // the one moment (sign.js): the glint has come over the drum
+  sign: null,
   // what is read, the first screen and the gallery, the end of a run
   flip: null, gleam: null, menu: null, page: null, light: null, word: ['game', 'over', 'again'],
 };
@@ -92,10 +92,7 @@ const RECIPES = {
   duck: { loud: 1.1, loose: [0.03, 0], rows: [[0, 1], [1.25, 1.12]].flatMap(([at, up]) => [['sawtooth', at, 80, 300 * up, 235 * up, 3, { rise: 5, hold: 0.45, mouth: ['a', 1.3], shake: [38, 0.05] }], ['air', at, 9, 1700, 1500, 0.7, { q: 2 }]]) },      // the word is a bird as well: two quacks, one for each mark; over before the blow, which comes after 360 ms
 
   // ---------- the moment (sign.js): heard every few seconds, so each is short and quiet ----------
-  sign: { kinds: {
-    lamp: { loud: 0.35, rows: [['air', 0, 9, 2300, 2000, 0.9, { q: 3 }], ['sine', 0.25, 150, B5, B5, 0.6, { rise: 10, hold: 0.3 }], ['sine', 0.25, 110, E6, E6, 0.25, { rise: 10 }]] },      // a switch, and the wire sings
-    glint: { loud: 0.27, rows: [['sine', 0, 60, E7, E7, 0.8], ['sine', 0.75, 170, G7, G7, 0.8], ['air', 0, 180, 2200, 2900, 0.2, { q: 2, rise: 60 }]] },
-    hash: { loud: 0.47, rows: [['sine', 0, 60, D5, A5, 0.9, { rise: 8, stairs: 3 }], ['sine', 1, 90, A5, E6, 0.8, { rise: 8, stairs: 4 }]] } } },      // hm? he has heard something
+  sign: { loud: 0.27, rows: [['sine', 0, 60, E7, E7, 0.8], ['sine', 0.75, 170, G7, G7, 0.8], ['air', 0, 180, 2200, 2900, 0.2, { q: 2, rise: 60 }]] },      // a small high bell, and air drawn past it: -38 LUFS like the lamp and the # it was heard beside (in git, d514cea)
 
   // ---------- what is read, the first screen, the gallery, the end of a run ----------
   flip: { loud: 0.44, loose: [0.05, 0.2], turns: [1, 0.94, 1.05], rows: [['air', 0, 12, 1900, 2500, 0.5, { q: 2, rise: 6 }], ['air', 0.2, 13, 1500, 1150, 1.1, { q: 1.3 }], ['sine', 0.2, 22, B4, E4, 0.6]] },      // a leaf lets go, and slaps down
