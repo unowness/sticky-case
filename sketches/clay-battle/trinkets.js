@@ -33,7 +33,7 @@ export const TRINKETS = {
   cape: { kind: 'coat', duck: 5, pain: 1 },       // a price: a duck heals much, every blow on him is harder
   skates: { kind: 'shoes', pace: 1.5, wind: -10 },      // faster by half, for seconds less on every map
   alarm: { kind: 'shoes', wind: 30, loud: 1.5 },  // many more seconds on every map, and it wakes them: foes notice him from so many times as far
-  camera: { kind: 'shoes', photo: 3 },            // a photograph taken heals so much
+  camera: { kind: 'shoes', dazzle: 1 },           // its flash blinds a foe as the fight begins: his first blow comes so many moves later (2 gave the average bot 27 points, more than any other: duel.mjs; it healed 3 a photograph till 2026-12-22, the owner: «какой-то бред», «камере вспышку»)
   socks: { kind: 'shoes', stroll: 5 },            // so many seconds of walking heal 1
   box: { kind: 'shoes', sneak: 6 },               // a foe who has not seen him begins the fight so much weaker
 };
@@ -58,7 +58,7 @@ export function offer(worn, rnd, kinds = KIT_KINDS, but = NOT_YET) {
 export const ONCE = ['coin'];
 // What the trinkets he wears make of the rules: one flat record, every field at its plain value when nothing bends it.
 export const PLAIN = { sharp: 1, last: false, stick: 0, load: 0, stone: 0, coffee: 1, light: 0, hates: 2, armour: 0, duck: 0, coin: 0, plus: 0, pain: 0, pace: 1, wind: 0, hidden: false, lunch: null,
-  hip: 0, silver: 0, row: 0, snap: 0, slack: 0, back: 0, scare: 0, grind: 0, counter: 0, mend: 0, loud: 1, photo: 0, stroll: 0, sneak: 0 };
+  hip: 0, silver: 0, row: 0, snap: 0, slack: 0, back: 0, scare: 0, grind: 0, counter: 0, mend: 0, loud: 1, dazzle: 0, stroll: 0, sneak: 0 };
 // Two worn things that bend the same rule work together: what is added adds up, what multiplies multiplies, of two limits the greater holds. Of the first sixteen no two share a field;
 // the cape, the skates and the alarm do, and the order in which he took them must not matter.
 const sum = (a, b) => a + b, times = (a, b) => a * b;
@@ -79,5 +79,5 @@ export const SAYS = {
   holster: ['Hip Holster', 'Quick shots hit +2, no crits'], silver: ['Silver Bullet', 'One silver dart hits +3'], metro: ['Metronome', 'Crits in a row hit +2, +4, +6'], trap: ['Mousetrap', 'Hit in 1: shots +2, else -1'],
   boom: ['Boomerang', 'First throw a fight comes back'], jack: ['Jack in a Box', 'Shots hit a scared foe +2'], mill: ['Coffee Mill', 'Coffee fills the drum too'],
   knuckle: ['Knuckleduster', 'Duck a blow and hit back for 4'], bag: ['Hot Water Bag', 'A won fight heals 4'], cape: ['Red Cape', 'Ducking heals 5, blows hit +1'],
-  skates: ['Roller Skates', 'Walk 50% faster, 10 seconds less'], alarm: ['Alarm Clock', '+30 seconds, foes hear you sooner'], camera: ['Press Camera', 'Each photo heals 3'], socks: ['Wool Socks', 'Every 5 s on foot heals 1'], box: ['Cardboard Box', 'Sneak up on a foe: he loses 6'],
+  skates: ['Roller Skates', 'Walk 50% faster, 10 seconds less'], alarm: ['Alarm Clock', '+30 seconds, foes hear you sooner'], camera: ['Press Camera', 'Flash delays his first blow by 1'], socks: ['Wool Socks', 'Every 5 s on foot heals 1'], box: ['Cardboard Box', 'Sneak up on a foe: he loses 6'],
 };

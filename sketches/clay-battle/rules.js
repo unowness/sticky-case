@@ -54,11 +54,11 @@ export function aimed(ms, worn = []) { if (ms < SHOT.hold) return 'sure'; const 
 // What a trinket did is said in the answer, so that the page can show which one (`lucky`, `stuck`, `lit`, `hot`; take()'s `saved` and `eased`, dodged()); used() at the end.
 // The second batch says it the same way: a shot's `hip`, `silver`, `row`, `snap`, `scare` are what each of them added to `hurt`; a throw's or a drink's `ground` is how many darts the mill
 // put in; `back`, of a throw that landed or missed(), means the thing is in his hand again; the state's `countered` is what the last duck struck back, `sneaked` what the foe lost before
-// the fight began, and `silver` the chamber of the silver dart (-1: none). `sneak`: the foe had not seen him. `rnd`: a number from 0 to 1, for the silver chamber.
+// the fight began, `dazzled` how many moves later his first blow comes for the camera's flash, and `silver` the chamber of the silver dart (-1: none). `sneak`: the foe had not seen him. `rnd`: a number from 0 to 1, for the silver chamber.
 export function makeFight(id, hp = FULL, map = 0, worn = [], spent = [], { sneak = false, rnd = Math.random } = {}) {
   const w = FOES[id], h = w.last ? HARDER[0] : HARDER[Math.min(map, HARDER.length - 1)], k = rulesOf(worn), f = { ...w, hp: Math.round(w.hp * h.hp), blow: w.blow + h.blow + k.pain };
-  const sneaked = sneak ? Math.min(k.sneak, f.hp - 1) : 0, st = { id, hp, full0: f.hp, foe: f.hp - sneaked, blow: f.every, burn: 0, time: 0, full: Array(CHAMBERS).fill(true), top: 0, loading: 0, moves: 0, crits: 0, banes: 0, struck: 0, coined: spent.includes('coin'), gummed: false, eased: 0, saved: false, worn: [...worn], rules: k,
-    row: 0, threw: 0, scared: false, countered: 0, sneaked, silver: k.silver ? Math.floor(rnd() * CHAMBERS) : -1 };
+  const sneaked = sneak ? Math.min(k.sneak, f.hp - 1) : 0, st = { id, hp, full0: f.hp, foe: f.hp - sneaked, blow: f.every + k.dazzle, burn: 0, time: 0, full: Array(CHAMBERS).fill(true), top: 0, loading: 0, moves: 0, crits: 0, banes: 0, struck: 0, coined: spent.includes('coin'), gummed: false, eased: 0, saved: false, worn: [...worn], rules: k,
+    row: 0, threw: 0, scared: false, countered: 0, sneaked, dazzled: k.dazzle, silver: k.silver ? Math.floor(rnd() * CHAMBERS) : -1 };
   const hit = (v) => { st.foe = Math.max(0, st.foe - v); return v; }, twice = (kind) => (f.hates === kind ? k.hates : 1);
   // the coffee mill: so many empty chambers are full, beside what a move may load; the boomerang: this throw is one of the first of the fight
   const fill = (n) => { let m = 0; for (let c = 0; c < CHAMBERS && m < n; c++) { const q = (st.top + c) % CHAMBERS; if (!st.full[q]) { st.full[q] = true; m++; } } return m; }, comes = () => st.threw++ < k.back;

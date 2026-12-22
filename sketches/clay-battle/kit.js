@@ -1,8 +1,9 @@
-// The trinkets he wears (trinkets.js), drawn: each is a clay prop rendered by the painter (docs/concept/rogue/art, cut.py), shown as it is painted in every
-// colouring. On the map and in a fight they stand in one column under his heart, in the order he took them, each floating in its own time (float.js); when one
+// The trinkets he wears (trinkets.js), drawn: each is a solid thing sculpted in the clay of the flask and the coffee and photographed under the game's own lamp, once for each
+// colouring of Settings (docs/concept/rogue/art/sculpt; the owner, 2026-12-22: «перерисуй в 3D все тринкеты»). The painter's pictures they replaced are in the history, 4e69665. On the map and in a fight they stand in one column under his heart, in the order he took them, each floating in its own time (float.js); when one
 // bends a rule it jumps, so that the player learns which one did it (Slay the Spire's relics flash the same way).
 import * as THREE from '../../vendor/three/three.module.js';
 import { load } from './cel.js';
+import { GAMMA_NAME } from './gamma.js';
 import { IDS } from './trinkets.js';
 import { bob } from './float.js';
 
@@ -18,7 +19,7 @@ function span(t) { const N = 64, c = document.createElement('canvas'); c.width =
   for (let i = 0; i < N * N; i++) if (d[i * 4 + 3] > 40) { const px = i % N, py = (i - px) / N; a = Math.min(a, px); b = Math.max(b, px); e = Math.min(e, py); f = Math.max(f, py); }
   return b < a ? { wide: 1, tall: 1, mid: [0, 0] } : { wide: (b - a + 1) / N, tall: (f - e + 1) / N, mid: [(a + b + 1) / 2 / N - 0.5, (e + f + 1) / 2 / N - 0.5] }; }
 let all = null;
-export const kitArt = () => (all ||= Promise.all(IDS.map(async (id) => { const t = await load(`art/kit/${id}.webp`, false, true); Object.assign(t.userData, span(t)); return [id, t]; })).then(Object.fromEntries));
+export const kitArt = () => (all ||= Promise.all(IDS.map(async (id) => { const t = await load(`art/kit/${GAMMA_NAME}/${id}.webp`, false, true); Object.assign(t.userData, span(t)); return [id, t]; })).then(Object.fromEntries));
 const plane = new THREE.PlaneGeometry(1, 1);
 // one trinket on its own: a flat picture `size` points across (less for what fills its square); the same picture lies in the offer (../cel-walk/pick.js)
 export function trinket(art, id, size) { const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: art[id], transparent: true, alphaTest: 0.04, depthWrite: false })); m.scale.setScalar(size * (FIT[id] || 1)); m.name = `trinket ${id}`; return m; }

@@ -224,7 +224,7 @@ function takeOut(k) {
 // a press that comes before the picture has arrived only shakes it: he may still be pressing his way to the crystal
 function putAway() { if (photo.off) return; if (photo.t < (photo.again ? 0.25 : 0.6)) { photo.hop = 1; return; } photo.off = 0.001; if (!photo.again) commands.push({ type: 'close' }); }
 function stored() {
-  const q = slots[photo.k]; ui.root.remove(photo.now.g); if (photo.again) { q.photo.g.visible = true; q.hop = 0.6; photo.now = null; sounds.play('card'); mode = 'walk'; return; } if (!q.photo) { q.photo = makePhoto(scenes[run.base()][photo.k]); q.photo.g.scale.setScalar(SLOT); q.photo.g.position.z = 3; q.g.add(q.photo.g); } q.hop = 1; photo.now = null; sounds.play('card'); show(['me-proud', 800], ['me']); mode = 'walk'; mends(kitRules().photo, 'photo'); lamps[photo.k].g.visible = false; if (run.full()) finish();
+  const q = slots[photo.k]; ui.root.remove(photo.now.g); if (photo.again) { q.photo.g.visible = true; q.hop = 0.6; photo.now = null; sounds.play('card'); mode = 'walk'; return; } if (!q.photo) { q.photo = makePhoto(scenes[run.base()][photo.k]); q.photo.g.scale.setScalar(SLOT); q.photo.g.position.z = 3; q.g.add(q.photo.g); } q.hop = 1; photo.now = null; sounds.play('card'); show(['me-proud', 800], ['me']); mode = 'walk'; lamps[photo.k].g.visible = false; if (run.full()) finish();
 }
 // all three: the evidence on the open sky, and the next map. After the last one the nine straighten themselves, go blank and come out again as one
 // portrait: the set that hung in the corner all the time. Then it is his turn (boss).

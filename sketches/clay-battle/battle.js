@@ -51,7 +51,7 @@ const over = makeOver(W, H), line = (l) => along(l, W, LEFTY), ranks = makeRanks
 // 2026-12-17: «как будто он расталкивает интерфейс прям, вот этот верхний»). So does what to do when the foe strikes. What a thing gives stands by the number it is added to.
 const shout = { cap: SIZE.word, burst: 2.2, order: 5.6, high: 0, land: (k) => { if (k === 1) shove('aside'); } }, sign = (t, at) => makeWord(over, t, { ...line(at), cap: SIZE.figure, align: LEFTY ? 1 : -1, each: 45, glow: 0 });
 const SAY = { smash: makeWord(stage.behind, 'Smash!!', { ...line(HEAD), ...shout, each: 45 }), miss: makeWord(stage.behind, 'Miss!!', { ...line(HEAD), ...shout, each: 40 }), tell: makeWord(stage.behind, 'Duck!!', { ...line(HEAD), ...shout, each: 22, glow: 0 }),
-  ...Object.fromEntries([12, 24].map((n) => [`time${n}`, sign(`+${n}`, [176, 206, 240, 201])])), ...Object.fromEntries([2, 4].map((n) => [`fear${n}`, sign(`+${n}`, [330, 186, 380, 182])])),
+  ...Object.fromEntries([12, 24].map((n) => [`time${n}`, sign(`+${n}`, [176, 206, 240, 201])])), ...Object.fromEntries([1, 2, 4].map((n) => [`fear${n}`, sign(`+${n}`, [330, 186, 380, 182])])),
   ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`heal${k + 1}`, sign(`+${k + 1}`, [122, 217, 172, 213])])) };
 // The moves that are left till his blow. Two signs for it were not understood, a thing he strikes with and a glove (the owner, 2026-12-17: «Непонятная иконка ударов вообще»): it is said in words.
 const hitIn = (([a, b]) => makeWord({ root: ui.blow }, 'Hit in', { from: [a, 12], to: [b, 12], cap: SIZE.label, each: 30, order: 80, high: 4, glow: 0, air: 0 }))(LEFTY ? [0, HIT] : [-CARD.w - 8 - HIT, -CARD.w - 8]); hitIn.start();
@@ -100,14 +100,16 @@ const calm = () => { foe.show('wait'); foe.dx = 0; foe.sx = foe.sy = 1; };      
 // the fight is over, or not begun: nothing can be pressed but what stands there by itself (the spoils, Play Again)
 const closed = () => melting || loot.on || fallen.on || !duel.hp || !duel.foe;
 // a new fight: another place, another foe; the sleuth and the interface stay
-function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand, worn = (Q.get('kit') || '').split(',').filter((k) => IDS.includes(k)), spent = [], sneak = false) { cutTail(); letGo(); s.next = null; loot.hide(); tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map, worn, spent, { sneak }); kit.set(worn); ui.cups.forEach((c, k) => { c.children[1].material = k === duel.silver ? ui.M.steel : ui.M.nock; }); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; setHp(hp); ui.setBlow(duel.blow); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); moment?.reset(worn); }
+function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand, worn = (Q.get('kit') || '').split(',').filter((k) => IDS.includes(k)), spent = [], sneak = false) { cutTail(); letGo(); s.next = null; loot.hide(); tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map, worn, spent, { sneak }); kit.set(worn); ui.cups.forEach((c, k) => { c.children[1].material = k === duel.silver ? ui.M.steel : ui.M.nock; }); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; setHp(hp); ui.setBlow(duel.blow - duel.dazzled); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); moment?.reset(worn); }
 // The face in the corner was never his: the picture turns, the set shakes, jumps down and stands before him.
 async function comeOut() {
   const id = duel; await wait(900); if (duel !== id) return; sounds.play('static'); stage.tv.show('foe-calm'); channel = 'foe-calm'; queue++; tvJump = 1; await wait(900); if (duel !== id) return; tvJump = 1.4; stage.tv.show('foe-grin'); channel = 'foe-grin'; sounds.play('foe'); await wait(500); if (duel !== id) return;
   grown.to = 1; naming('set'); lives(); ui.limbs.visible = true; sounds.play('throw'); await wait(620); if (duel !== id) return; kick = 1.6; tvJump = 1; sounds.play('fall', 'set'); impact(80); await wait(500);
 }
 const moment = AIMS ? null : makeSign({ W, H, ui, sounds, calm: calmMotion, at: AT.drum });      // with ?sign=off there is none, and every line that asks for it is passed over
-const begin = (...how) => { enter(...how); if (stage.boss) act(comeOut); };      // a fight that nothing else is waiting for
+// The press camera: its flash goes off as he sees the foe, who starts back as from a skull, and the number of his first blow jumps away. The rules know it from the start (rules.js `dazzled`).
+let white = 0; function shutter() { if (!duel.dazzled || duel.moves || closed()) return; white = 1; sounds.play('photo'); flash(by(duel.worn, 'dazzle')); LANDS.skull({ fear: duel.dazzled }); }
+const begin = (...how) => { enter(...how); if (stage.boss) act(async () => { const id = duel; await comeOut(); if (duel === id) shutter(); }); };      // a fight that nothing else is waiting for
 begin(FIRST);
 const fly = (o) => new Promise((done) => flights.push({ t: 0, done, ...o }));
 async function impact(ms = 95) { if (calmMotion) return; stage.bare(true); await wait(ms); stage.bare(false); }
@@ -290,6 +292,7 @@ function frame(now) {
   // the scenery goes by twelve drawings a second, as everything painted does; what is left of it drifts
   set.x = Math.max(0, Math.min(1, set.x + Math.sign(set.to - set.x) * dt / 1.25)); if (fresh) { stage.clear(set.x); if (set.x > 0 && !calmMotion) flow += 0.009 * smooth(set.x); else if (!set.x) flow = 0; stage.drift(flow); if (stage.boss) { stage.roll(calmMotion ? 0 : beat * 2.2); } stage.flare(calmMotion ? (sky > 0.5 ? 0.35 : 0) : skyRed ? (sky > 0.35 ? Math.min(1, sky * 1.4) : 0) : sky > 0.82 ? 1 : sky > 0.66 ? 0 : sky > 0.4 ? 0.8 : 0, skyRed); }
   // white noise behind the last foe: it comes at once, holds for half a second and lets the pattern through again
+  if (white > 0) { white = Math.max(0, white - dt / 0.3); crt.white.value = calmMotion ? 0 : white; }      // the flash of the camera, as on the map
   lost = Math.max(0, lost - dt * 1.6); torn = ease(torn, dt, 4.5); sky = Math.max(0, sky - dt * 2.4); if (stage.boss) stage.noise(calmMotion ? (lost > 0 ? 0.5 : 0) : Math.min(1, lost * 1.7), calmMotion ? 0 : torn > 0.02 ? torn : 0, calmMotion ? 1 : Math.floor(now / 50) % 97);
   if (grow.on) {      // one movement from the first turn to the rest: even while he plays, then slower and slower
     grow.u = calmMotion ? 1 : grow.told ? grow.u + (1 - grow.u) * (1 - Math.exp(-dt / COOL.rest)) : Math.min(COOL.told, grow.u + dt * COOL.pace); const [x, y, k] = COOL.from.map((a, n) => a + (COOL.to[n] - a) * grow.u), c = stage.cool, g = stage.gun, [hx, hy] = COOL.heart[c.now];
@@ -340,8 +343,9 @@ async function leave(how, taken = null) { await blizzard(0, 1); HOST.postMessage
 if (HOST) addEventListener('message', async (e) => {
   if (e.source !== HOST || e.origin !== location.origin) return; if (e.data.fx) { look(null, chosenFx(e.data.fx)); return; }      // the switches turned in Settings on the map
   if (!e.data.foe) return; const { foe: id, hp, things, kit: worn = [], spent = [], sneak = false } = e.data; map = e.data.map || 0;
-  ready(); ranks.hide(); stage.hat.g.visible = false; aside.to = aside.x = away.to = away.x = 0; s.next = null; begin(id, hp, things, worn, spent, sneak); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } await blizzard(1, 0); if (duel.sneaked) { flash(by(duel.worn, 'sneak')); ui.pop(flip(STAR[0]), STAR[1], duel.sneaked, 0.95); }
+  ready(); ranks.hide(); stage.hat.g.visible = false; aside.to = aside.x = away.to = away.x = 0; s.next = null; begin(id, hp, things, worn, spent, sneak); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } await blizzard(1, 0); if (duel.sneaked) { flash(by(duel.worn, 'sneak')); ui.pop(flip(STAR[0]), STAR[1], duel.sneaked, 0.95); } if (!stage.boss) shutter();
 });
+if (!HOST && !stage.boss) shutter();      // a fight opened by its own address (?kit=camera)
 if (Q.has('end')) (async () => { for (;;) { await fallen.show(sounds.play); fallen.hide(); } })();      // ?end: the end of a run by itself
 requestAnimationFrame(frame); HOST?.postMessage({ fight: 'ready' }, location.origin);
 window.fight = { sign: moment, kit, drink, loot, shove, enterMap: (n) => { map = n; }, grown, enter, SCENES, SAY, ranks, fallen, downMe, AT, lean: (v) => { lean = v; }, s, get duel() { return duel; }, shoot, throwThing, duck, cool, bag, hero, foe, stage, ui, set, look, show, tv: () => channel, fx: () => look.f };
