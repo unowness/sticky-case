@@ -4,6 +4,7 @@ import { SCENES, MOUND, HAT, COOL, HEEL, HERO, SET } from './scenes.js';
 import { FAR, FEET, FRAME } from './frames.js';
 import { PALETTES } from './palettes.js';
 import { CEL, load, paintable, vec } from './cel.js';
+import { askData } from './ask.js';
 import { makeTv } from './tv.js';
 import { makePattern } from './patterns.js';
 import { makeFlakes } from './flakes.js';
@@ -12,7 +13,7 @@ import { glue } from './glue.js';
 import { lift } from './dye.js';
 import { FINE } from './crt.js';
 
-const SKY = await (await fetch(new URL('art/sky.json', import.meta.url))).json(), endless = (t) => { t.wrapS = THREE.MirroredRepeatWrapping; return t; };      // where the moon and the horizon lie in each sky (cut_sky.py)
+const SKY = await askData(new URL('art/sky.json', import.meta.url).href), endless = (t) => { t.wrapS = THREE.MirroredRepeatWrapping; return t; };      // where the moon and the horizon lie in each sky (cut_sky.py)
 // the painted grounds end a few points past the edge of the glass; he looks round by 40 and the hill moves with him
 const MORE = 0.25;
 

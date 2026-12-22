@@ -11,6 +11,7 @@ import { PALETTES } from '../clay-battle/palettes.js';
 import { GAMMA_NAME, LOOKS } from '../clay-battle/gamma.js';
 import { choose, chosen } from '../clay-battle/choice.js';
 import { dye } from '../clay-battle/dye.js';
+import { arrived, askData, askPicture } from '../clay-battle/ask.js';
 import { SCENES } from '../clay-battle/scenes.js';
 import { FRAME, switches } from '../clay-battle/frames.js';
 import { CARD, HEAD, LOW, SIZE, TITLE, along, wideLeaves } from '../clay-battle/sizes.js';
@@ -60,11 +61,11 @@ const FOES = { garden: 2.9, gate: 2.75, clocks: 3.0, hollow: 2.8 };
 
 const glass = makeScreen(W, H), { phone } = glass;
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: Q.has('still') }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setPixelRatio(3); renderer.setSize(W, H, false); renderer.autoClear = false; phone.append(renderer.domElement); glass.attach(renderer);
-const texture = async (f, wrap) => { const t = await dye(await new THREE.TextureLoader().loadAsync(here(f)), f); t.flipY = false; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; return t; };
+const texture = async (f, wrap) => { const t = await dye(await askPicture(here(f)), f); t.flipY = false; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; return t; };
 
 // ---------- the land and those who walk it ----------
 let run = makeRun(Number(Q.get('seed') || 30)), land, world, T, things, camps, state, ground, leaves, lamps, clock, plot;
-const [atlas, sheet, propsMap, heroMap, foesMap, groundMap, tv] = await Promise.all([fetch(here('atlas.json')).then((r) => r.json()), fetch(here('sleuth.json')).then((r) => r.json()), texture('art/props.webp'), texture('art/sleuth.webp'), texture('art/foes.webp'), texture('art/ground.webp', 1), makeTv()]);
+const [atlas, sheet, propsMap, heroMap, foesMap, groundMap, tv] = await Promise.all([askData(here('atlas.json')), askData(here('sleuth.json')), texture('art/props.webp'), texture('art/sleuth.webp'), texture('art/foes.webp'), texture('art/ground.webp', 1), makeTv()]);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(CAM.fov, W / H, 0.5, 90); scene.background = shared.fogInk.value;
 const actor = makeHero(scene, { drawings: heroMap, sheet, big: F.him }), foes = makeCards(scene, foesMap, atlas.foes.size, atlas.foes.cells, 4), inGrass = clayColours(PALETTES.night.ui);
 
@@ -83,7 +84,7 @@ const goods = Object.fromEntries(KINDS.map((k) => [k, makeThing(k, inHand)])), p
   const [x, y] = dentAt(k), g = makeDent(ui, DENT, x, y, dent), badge = new THREE.Group(); badge.position.set(DENT * 0.72, DENT * 0.66, 44); g.add(badge); ui.mesh(knead(new THREE.CylinderGeometry(16, 16, 7, 18, 1).rotateX(Math.PI / 2), 0.6, 9), ui.M.hp, badge);
   return { kind: '', n: 0, g, thing: null, badge, hop: 0, b: null };
 });
-const picture = async (f) => { const t = await dye(await new THREE.TextureLoader().loadAsync(here(`art/${f}.webp`)), f); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }, portrait = await picture('portrait'), scenes = Object.fromEntries(await Promise.all(MAPS.map(async (p) => [p, await Promise.all(Array.from({ length: SHOTS }, (_, k) => picture(`evidence-${p}-${k}`)))])));
+const picture = async (f) => { const t = await dye(await askPicture(here(`art/${f}.webp`)), f); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }, portrait = await picture('portrait'), scenes = Object.fromEntries(await Promise.all(MAPS.map(async (p) => [p, await Promise.all(Array.from({ length: SHOTS }, (_, k) => picture(`evidence-${p}-${k}`)))])));
 const won = await makeWon(W, H, MAPS.flatMap((p) => scenes[p].map((m) => m.image)), calm), evidence = (p, k, size = CARD_AT[1]) => makePhoto(scenes[p][k], { size, no: MAPS.indexOf(p) * SHOTS + k + 1, line: HEADLINES[p][k] }), nameOf = (p, k) => HEADLINES[p][k].toLowerCase().replace(/[^a-z]+/g, '-'), saved = makeSaved(MAPS.flatMap((p) => HEADLINES[p].map((_, k) => nameOf(p, k))), Q.get('at') === 'gallery');
 const SLOT = 0.122, CARD_AT = [412, 0.98], slotAt = (k) => [flip(F.slots[0] - (SHOTS - 1 - k) * F.slots[2]), F.slots[1]], slots = Array.from({ length: SHOTS }, (_, k) => { const g = ui.spot(...slotAt(k), 0); ui.mesh(knead(block(36, 43, 8, 3.5), 0.8, 14), ui.M.hp, g, 0, 0, -6); ui.mesh(knead(block(29, 29, 3, 1.4), 0.4, 14), dent, g, 0, 3.4, -2); return { g, photo: null, hop: 0 }; });
 // how long the coffee still holds: a cup and two leaves, as the health has a heart and two; there only while it holds
@@ -162,7 +163,7 @@ const flatCam = new THREE.OrthographicCamera(0, W, 0, -H, -50, 50), paper = new 
 // the sky of the fights with nothing under it (../clay-battle/cut_sky.py); it drifts
 const skies = {}; const airs = [0, 1].map((k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })); m.renderOrder = k; view.add(m); return m; });
 async function openSky(name) {
-  const one = async (n) => { const t = await dye(await new THREE.TextureLoader().loadAsync(here(`../clay-battle/art/${name}-${n}.webp`)), `${name}-${n}`); t.wrapS = THREE.MirroredRepeatWrapping; return t; }, t = skies[name] ||= await Promise.all(['open', 'low'].map(one)), w = 660;
+  const one = async (n) => { const t = await dye(await askPicture(here(`../clay-battle/art/${name}-${n}.webp`)), `${name}-${n}`); t.wrapS = THREE.MirroredRepeatWrapping; return t; }, t = skies[name] ||= await Promise.all(['open', 'low'].map(one)), w = 660;
   airs.forEach((m, k) => { const h = w * t[k].image.height / t[k].image.width; m.material.map = t[k]; m.material.needsUpdate = true; m.scale.set(w, h, 1); m.position.set(W / 2, k ? -H - 20 + h / 2 : 10 - h / 2, 0); });
 }
 const album = new THREE.Group(); album.visible = false; ui.scene.add(album);
@@ -429,4 +430,4 @@ const LATER = { async gallery() { await toPage('gallery'); }, async settings() {
 if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const p of NAMES) b(p, { garden: 'THE GARDEN', gate: 'THE GRAVEYARD', clocks: 'THE CLOCKS', hollow: 'THE HOLLOW' }[p], () => { if (mode === 'walk') go(p); }); lab.append(document.createElement('hr')); for (const [k, t] of [['nine', 'ALL NINE PICTURES'], ['boss', 'THE LAST FIGHT'], ['end', 'THE GAME IS WON']]) b(k, t, () => { if (mode === 'walk') LATER[k](); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => effect(k)); switches(lab, [posters]); document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i); }
 effect(chosenFx(Q.get('fx'))); if (PLACES[Q.get('at')]) go(Q.get('at')); const kept = sessionStorage.getItem(KEPT); if (kept) { sessionStorage.removeItem(KEPT); const hash = location.hash; history.replaceState(null, '', location.pathname + location.search); await resume(JSON.parse(kept), hash === '#settings'); } else if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); await toPage('settings'); } else if (LATER[Q.get('at')]) LATER[Q.get('at')](); else if (!Q.has('at')) await firstPage(); else if (['walk', 'pick'].includes(Q.get('at'))) { people(0, 0); pickTrinket(); } crt.snow.value = 0;      // ?at=walk: straight into a run
 window.map = { sounds, touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, backdrop, juice, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
-requestAnimationFrame(frame); setTimeout(loadGuest, 2500); window.sketchReady = true; document.querySelector('.wait')?.remove(); window.clipStep = () => {};
+requestAnimationFrame(frame); setTimeout(loadGuest, 2500); window.sketchReady = true; arrived(); document.querySelector('.wait')?.remove(); window.clipStep = () => {};

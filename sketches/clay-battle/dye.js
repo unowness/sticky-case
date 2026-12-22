@@ -2,6 +2,7 @@
 // a pixel takes the role's paint by how near it lies to each of them, as in the material of cel.js.
 // SKY, SLEUTH…: the painted colour, and the role it plays: g, the gamma; p, the place.
 import { GAMMA, mix } from './gamma.js';
+import { askData } from './ask.js';
 
 const me = (n) => (g) => g.me[n], at = (n, k) => (g, p) => (k === undefined ? p[n] : p[n][k]), ink = (g) => g.ink, foe = (who, n) => (g) => g.foes[who][n], stand = (n) => (g) => g.stands[n], ui = (n) => (g) => g.ui[n], half = (a, b, t = 0.5) => (g, p) => mix(a(g, p), b(g, p), t);
 const SLEUTH = [['#0c0a14', ink], ['#d5ad77', me('coat')], ['#9d7e63', me('hat')], ['#5d3a39', me('coatShade')], ['#744a3e', me('boot')], ['#2e1c23', me('bootDark')], ['#f8f1de', me('glove')], ['#f4f8fc', me('steel')], ['#93a1be', me('steelDark')], ['#c6323b', me('lining')], ['#7a1a2a', me('liningShade')], ['#463a5a', me('fold')], ['#61528f', me('fold')], ['#dca23e', me('sole')]];
@@ -92,7 +93,7 @@ export async function dye(t, path) {
   const n = path.split('/').at(-1), many = n === 'props.webp' || n === 'foes.webp', one = many ? null : tableOf(path); if (!many && !one) return t;
   const { image } = t, c = document.createElement('canvas'), W = c.width = image.width, H = c.height = image.height, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const px = x.getImageData(0, 0, W, H);
   if (one) repaint(px.data, W, makeLook(...one), [0, 0, W, H]); else {
-    atlas ||= await (await fetch(new URL('../cel-walk/atlas.json', import.meta.url))).json(); const looks = {}, get = (k, f) => looks[k] ||= f();
+    atlas ||= await askData(new URL('../cel-walk/atlas.json', import.meta.url).href); const looks = {}, get = (k, f) => looks[k] ||= f();
     if (n === 'foes.webp') for (const [who, box] of Object.entries(atlas.foes.cells)) repaint(px.data, W, makeLook(asIs(who, 'lifted')), box); else for (const [name, box] of Object.entries(atlas.props.cells)) { const [kind, where] = name.split('.'); repaint(px.data, W, where ? get(`${KIND[kind] === tree}${where}`, () => makeLook(KIND[kind](where), where)) : get(STANDS[name][1][1][0] + STANDS[name][0], () => makeLook(STANDS[name][1], STANDS[name][0])), box); }
   }
   x.putImageData(px, 0, 0); t.image = c; t.needsUpdate = true; return t;

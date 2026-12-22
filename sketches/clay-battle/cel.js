@@ -1,10 +1,11 @@
 // A painted sheet on the screen: how it is read, and the material that swaps its paints for a palette's and lets its line boil.
 import * as THREE from '../../vendor/three/three.module.js';
 import { dye } from './dye.js';
+import { askPicture } from './ask.js';
 
 export const CEL = '../cel-battle/art/', here = (p) => new URL(p, import.meta.url).href;
 // `raw`: as it is painted, whatever the gamma (dye.js)
-export const load = async (p, pixel, raw) => { const t = await new THREE.TextureLoader().loadAsync(here(p)); if (!raw) await dye(t, p); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.wrapS = pixel ? t.wrapS : THREE.ClampToEdgeWrapping; return t; };
+export const load = async (p, pixel, raw) => { const t = await askPicture(here(p)); if (!raw) await dye(t, p); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.wrapS = pixel ? t.wrapS : THREE.ClampToEdgeWrapping; return t; };
 export const vec = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 
 const N = 10;

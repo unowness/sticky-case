@@ -17,4 +17,8 @@ body { display: grid; place-items: center; touch-action: none; user-select: none
 .island { position: absolute; left: 133px; top: 11px; width: 126px; height: 37px; border-radius: 19px; background: #000; pointer-events: none; }
 </style>
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.js" } }</script>
-<body><script type="module" src="battle.js"></script></body></html>
+<script>
+// a script of the game that did not come: the page is opened anew, three times at most, each later than the last (clay-battle/ask.js: pictures and data are asked for again on the spot)
+function again() { try { const n = Number(sessionStorage.getItem('again')) || 0; if (n < 3) { sessionStorage.setItem('again', n + 1); setTimeout(() => location.reload(), 400 * 3 ** n); } } catch { /* a browser that keeps nothing */ } }
+</script>
+<body><script type="module" src="battle.js" onerror="again()"></script></body></html>

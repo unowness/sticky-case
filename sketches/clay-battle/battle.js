@@ -21,6 +21,7 @@ import { makeFallen } from './fallen.js';
 import { makeAim } from './aim.js';
 import { SAYS, makeSign } from './sign.js';
 import { makeSounds } from './sounds.js';
+import { arrived } from './ask.js';
 import { makeSpace } from './music.js';
 import { CHAMBERS, DUCK, FULL, LOAD, SHOT, THINGS, aimed, deal, makeFight, spoils } from './rules.js';
 import { COLUMN, kitArt, makeKit } from './kit.js';
@@ -349,4 +350,4 @@ if (!HOST && !stage.boss) shutter();      // a fight opened by its own address (
 if (Q.has('end')) (async () => { for (;;) { await fallen.show(sounds.play); fallen.hide(); } })();      // ?end: the end of a run by itself
 requestAnimationFrame(frame); HOST?.postMessage({ fight: 'ready' }, location.origin);
 window.fight = { sign: moment, kit, drink, loot, shove, enterMap: (n) => { map = n; }, grown, enter, SCENES, SAY, ranks, fallen, downMe, AT, lean: (v) => { lean = v; }, s, get duel() { return duel; }, shoot, throwThing, duck, cool, bag, hero, foe, stage, ui, set, look, show, tv: () => channel, fx: () => look.f };
-window.sketchReady = true; window.clipStep = () => {};
+window.sketchReady = true; arrived(); window.clipStep = () => {};
