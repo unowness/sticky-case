@@ -8,10 +8,12 @@ export const EASE = [4.6, 3.9, 3.3], SEEDS = [30, 8, 34, 6, 15, 60, 3, 10, 4];
 // what lies in the grass of a map, in the order in which places are found for it: the same on every map, so that a run can be reckoned (../clay-battle/duel.mjs)
 export const LYING = ['stone', 'coffee', 'stone', 'skull', 'clock', 'flask', 'stone', 'coffee', 'stone', 'clock', 'skull', 'stone', 'flask', 'coffee', 'clock', 'stone'];
 
-export function shortest(world, speed) {
-  const c = world.crystals.map((q) => q.stand), way = (a, b) => { const r = findPath(world, a, b); let d = 0, q = a; for (const p of r ? r.points : [b]) { d += Math.hypot(p.x - q.x, p.z - q.z); q = p; } return d; };
-  return Math.min(...[[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map(([i, j, k]) => way(world.start, c[i]) + way(c[i], c[j]) + way(c[j], c[k]))) / speed;
+// the shortest way through the three: its length, m, and the corners of it
+export function tour(world) {
+  const c = world.crystals.map((q) => q.stand), way = (a, b) => { const r = findPath(world, a, b), points = [a, ...(r ? r.points : [b])]; let d = 0; points.forEach((p, k) => { if (k) d += Math.hypot(p.x - points[k - 1].x, p.z - points[k - 1].z); }); return { d, points }; };
+  return [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map(([i, j, k]) => [way(world.start, c[i]), way(c[i], c[j]), way(c[j], c[k])]).map((l) => ({ d: l.reduce((t, w) => t + w.d, 0), points: l.flatMap((w) => w.points) })).reduce((a, b) => (b.d < a.d ? b : a));
 }
+export const shortest = (world, speed) => tour(world).d / speed;
 // what is on the nine pictures (cut_evidence.py); each plays with a famous scene: a shower, a hole in a door, a bicycle before the moon, a game of chess with
 // Death, the unmasking of a ghost, a shadow on the stairs, birds behind a bench, a twist contest, and the sofa of those who watch
 export const HEADLINES = { garden: ['Spring Shower', 'Hedge Row', 'Home Video'], gate: ['Stale Mate', 'Cover Story', 'Night Shift'], hollow: ['Bird Watch', 'Twist Ending', 'Prime Time'] };

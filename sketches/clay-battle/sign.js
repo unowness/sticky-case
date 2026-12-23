@@ -10,7 +10,7 @@ export function makeSign({ W, H, ui, sounds, calm, at: [dx, dy, dr] }) {
   let m = makeMoment(Math.random), shown = false, yes = 0;      // `yes`: it has just been answered, fades to 0
   // a band of light in the paint of the drum itself, bent by its dents; `gleam`: the drum's middle as the camera sees it, where the band is, how white the whole drum is
   const gleam = { value: new THREE.Vector4(dx - W / 2, H / 2 - dy, -999, 0) };
-  for (const n of ['drum', 'hub', 'nock']) { const own = ui.M[n].onBeforeCompile; ui.M[n].onBeforeCompile = (s) => { own(s); s.uniforms.gleam = gleam; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 gleam;')
+  for (const m of ui.glints) { const own = m.onBeforeCompile; m.onBeforeCompile = (s) => { own(s); s.uniforms.gleam = gleam; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 gleam;')
     .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n{ vec2 q = -vViewPosition.xy - gleam.xy; float d = (q.x - q.y * .55) / 1.14 - gleam.z + (normal.x + normal.y) * 2.5; float b = max(smoothstep(13., 10., abs(d)), smoothstep(5., 3., abs(d + 22.))); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .99, .94), max(b * .9, gleam.w)); }'); }; }
   return { get on() { return m.on; }, get moment() { return m; },
     reset(worn) { m = makeMoment(Math.random, worn); shown = false; yes = 0; },

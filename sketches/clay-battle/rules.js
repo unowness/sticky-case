@@ -1,8 +1,9 @@
 // The fight's rules and numbers, with nothing drawn: battle.js plays what they answer, duel.mjs lets bots play whole runs by the thousand.
 // The trinkets he wears (trinkets.js) bend them: every function that a trinket touches takes `worn`, the list of their ids, and nothing else changes.
 import { rulesOf } from './trinkets.js';
+import { FIRST_GUN, GUNS } from './guns.js';
 // A turn is one move of the sleuth: a shot, a throw, a flask drunk, or a turned drum. Each move brings the foe's blow one step nearer. Coffee is quick: it costs no move.
-export const FULL = 19, CHAMBERS = 6, LOAD = 3;      // his health; darts in the drum; how many of them go in on one move
+export const FULL = 19, CHAMBERS = GUNS[FIRST_GUN].holds, LOAD = Math.ceil(CHAMBERS / 2);      // his health; darts in the drum of the toy revolver; how many of them go in on one move: half, as in every other weapon (guns.js)
 // hp; `every`: moves between two blows; `blow`: what it takes; `hates`: the thing that works twice on him; `leaves`: what he always has on him
 export const FOES = {
   garden: { hp: 18, every: 3, blow: 5, hates: 'flask', leaves: 'flask' },        // his ivy burns
@@ -59,30 +60,40 @@ export function aimed(ms, worn = []) { if (ms < SHOT.hold) return 'sure'; const 
 // What a trinket did is said in the answer, so that the page can show which one (`lucky`, `stuck`, `lit`, `hot`; take()'s `saved` and `eased`, dodged()); used() at the end.
 // The second batch says it the same way: a shot's `hip`, `silver`, `row`, `snap`, `scare` are what each of them added to `hurt`; a throw's or a drink's `ground` is how many darts the mill
 // put in; `back`, of a throw that landed or missed(), means the thing is in his hand again; the state's `countered` is what the last duck struck back, `sneaked` what the foe lost before
-// the fight began, `dazzled` how many moves later his first blow comes for the camera's flash, and `silver` the chamber of the silver dart (-1: none). `sneak`: the foe had not seen him. `rnd`: a number from 0 to 1, for the silver chamber.
-export function makeFight(id, hp = FULL, map = 0, worn = [], spent = [], { sneak = false, rnd = Math.random } = {}) {
+// the fight began, `dazzled` how many moves later his first blow comes for the camera's flash, and `silver` the chamber of the silver dart (-1: none). `sneak`: the foe had not seen him. `rnd`: a number from 0 to 1, for the silver chamber and the colours of the roulette.
+// `gun`: the weapon in his hand (guns.js). It says how many chambers there are (`holds`), what a dart takes, and its own rule: `red`, the chambers whose dart is red; `bubbles`, how many sit on the foe; `blind`, a plain tap never hits. A shot answers with what it did: `went`, how many
+// chambers the drum has gone on (it passes the empty ones), `lost`, it came to nothing, `red`, `popped`, how many bubbles burst, `burns`.
+export function makeFight(id, hp = FULL, map = 0, worn = [], spent = [], { sneak = false, rnd = Math.random, gun = FIRST_GUN, tough = 0, weak = 0 } = {}) {
+  const g = GUNS[gun], N = g.holds, HITS = { ...SHOT, ...g.hits };
   const w = FOES[id], h = w.last ? HARDER[0] : HARDER[Math.min(map, HARDER.length - 1)], k = rulesOf(worn), f = { ...w, hp: Math.round(w.hp * h.hp), blow: w.blow + h.blow + k.pain };
-  const sneaked = sneak ? Math.min(k.sneak, f.hp - 1) : 0, st = { id, hp, full0: f.hp, foe: f.hp - sneaked, blow: f.every + k.dazzle, burn: 0, time: 0, full: Array(CHAMBERS).fill(true), top: 0, loading: 0, moves: 0, crits: 0, banes: 0, struck: 0, coined: spent.includes('coin'), gummed: false, eased: 0, saved: false, worn: [...worn], rules: k,
-    row: 0, threw: 0, scared: false, countered: 0, sneaked, dazzled: k.dazzle, silver: k.silver ? Math.floor(rnd() * CHAMBERS) : -1 };
+  const sneaked = sneak ? Math.min(k.sneak, f.hp - 1) : 0, st = { id, hp, full0: f.hp, foe: f.hp - sneaked, blow: f.every + k.dazzle, burn: 0, time: 0, gun, holds: N, blind: !!g.lost && HITS.sure <= 0, half: Math.ceil(N / 2), full: Array(N).fill(true), red: Array(N).fill(false), bubbles: 0, top: 0, loading: 0, moves: 0, crits: 0, banes: 0, struck: 0, coined: spent.includes('coin'), gummed: false, eased: 0, saved: false, worn: [...worn], rules: k,
+    row: 0, threw: 0, scared: false, countered: 0, sneaked, dazzled: k.dazzle, silver: k.silver ? Math.floor(rnd() * N) : -1 };
+  const dye = (q) => { if (g.red) st.red[q] = rnd() < g.reds; }, put = (q) => { st.full[q] = true; dye(q); }; for (let q = 0; q < N; q++) dye(q);      // a dart goes in, and chance gives it its colour
+  if (g.red && !st.red.some(Boolean)) st.red[Math.floor(rnd() * N)] = true;      // one fight in eleven would begin all black, and the words «red hits for 4» would name nothing he can see
+  // «Carry it out», a draft of the map (../cel-walk/carry.js): he is `tough` points tougher, less `weak`, what the evidence carried out took of him before the fight began (`weakened`); never his last point
+  if (tough || weak) { st.full0 = f.hp += tough; st.weakened = Math.min(weak, f.hp - 1 - sneaked); st.foe = f.hp - sneaked - st.weakened; }
   const hit = (v) => { st.foe = Math.max(0, st.foe - v); return v; }, twice = (kind) => (f.hates === kind ? k.hates : 1);
   // the coffee mill: so many empty chambers are full, beside what a move may load; the boomerang: this throw is one of the first of the fight
-  const fill = (n) => { let m = 0; for (let c = 0; c < CHAMBERS && m < n; c++) { const q = (st.top + c) % CHAMBERS; if (!st.full[q]) { st.full[q] = true; m++; } } return m; }, comes = () => st.threw++ < k.back;
+  const fill = (n) => { let m = 0; for (let c = 0; c < N && m < n; c++) { const q = (st.top + c) % N; if (!st.full[q]) { put(q); m++; } } return m; }, comes = () => st.threw++ < k.back;
   return Object.assign(st, {
-    get hates() { return f.hates; }, get next() { return f.blow; }, get most() { return k.load || LOAD; },
+    get hates() { return f.hates; }, get next() { return f.blow; }, get most() { return k.load ? N : st.half; },
     // what of the once-a-run trinkets is spent now (a function: Object.assign would read a getter once, at the start)
     used: () => (st.coined && k.coin ? ['coin'] : []),
     // the horseshoe: when this dart leaves the drum empty it lands critical, however it was fired; the gum: the first critical hit of a fight puts his blow off
     // and after them the second batch: the holster (a quick shot harder, an aimed one never critical), the silver dart, the metronome, the mousetrap, the jack in a box. A dart takes 1 at least
     shoot(how) {
-      const at = st.top; if (!st.full[at]) return null; st.full[at] = false; st.top = (at + 1) % CHAMBERS; if (k.hip && how === 'crit') how = 'hit'; const lucky = k.last && how !== 'crit' && !st.full.some(Boolean); if (lucky) how = 'crit';
-      const out = { how }; if (k.hip && how === 'sure') out.hip = k.hip; if (at === st.silver) out.silver = k.silver; if (k.row && how === 'crit' && st.row) out.row = Math.min(3, st.row) * k.row; st.row = how === 'crit' ? st.row + 1 : 0; if (k.snap && st.blow === 1) out.snap = k.snap; if (st.scared) out.scare = k.scare;
+      const at = st.top; if (!st.full[at]) return null; st.full[at] = false; const out = { went: 1 }; st.top = (at + 1) % N; while (!st.full[st.top] && st.full.some(Boolean)) { st.top = (st.top + 1) % N; out.went++; }
+      if (k.hip && how === 'crit') how = 'hit'; const lucky = k.last && how !== 'crit' && !st.full.some(Boolean); if (lucky) how = 'crit'; out.how = how; if (g.red) out.red = st.red[at];
+      const base = HITS[how] + (g.red ? (st.red[at] ? g.red : g.black) : 0); if (g.lost && base <= 0) { st.row = 0; return Object.assign(out, { hurt: 0, lost: true }); }
+      if (k.hip && how === 'sure') out.hip = k.hip; if (at === st.silver) out.silver = k.silver; if (k.row && how === 'crit' && st.row) out.row = Math.min(3, st.row) * k.row; st.row = how === 'crit' ? st.row + 1 : 0; if (k.snap && st.blow === 1) out.snap = k.snap; if (st.scared) out.scare = k.scare;
       const more = (out.hip || 0) + (out.silver || 0) + (out.row || 0) + (k.snap && !out.snap ? k.slack : out.snap || 0) + (out.scare || 0);
-      if (how === 'crit') st.crits++; out.hurt = hit(Math.max(1, SHOT[how] + k.plus + more)); if (lucky) out.lucky = true; if (how === 'crit' && k.stick && st.foe && !st.gummed) { st.blow += k.stick; st.gummed = true; out.stuck = k.stick; } return out;
+      if (how === 'crit') st.crits++; out.hurt = Math.max(1, base + k.plus + more); if (g.pops) { if (how === 'crit') { out.popped = st.bubbles; out.hurt += st.bubbles * g.pops; st.bubbles = 0; } else st.bubbles++; } hit(out.hurt); if (g.burns && st.foe) { st.burn += g.burns; out.burns = g.burns; }
+      if (lucky) out.lucky = true; if (how === 'crit' && k.stick && st.foe && !st.gummed) { st.blow += k.stick; st.gummed = true; out.stuck = k.stick; } return out;
     },
-    load() { if (st.loading >= (k.load || LOAD)) return false; for (let n = 0; n < CHAMBERS; n++) { const q = (st.top + n) % CHAMBERS; if (!st.full[q]) { st.loading++; return st.full[q] = true; } } return false; },
-    // The drum has been turned and let go with the chamber `near` before the hammer: it clicks on to the first dart of the row, so that whatever lies in it is fired without a dry click between.
+    load() { if (st.loading >= st.most) return false; for (let n = 0; n < N; n++) { const q = (st.top + n) % N; if (!st.full[q]) { put(q); st.loading++; return true; } } return false; },
+    // The drum has been turned and let go with the chamber `near` before the hammer: it clicks on to the first dart of the row, so that whatever lies in it is fired without a dry click between. The roulette's stays on the dart he let it go on, or the nearest one: which it is matters there.
     settle(near) {
-      const n = (k) => ((k % CHAMBERS) + CHAMBERS) % CHAMBERS, far = (k) => Math.min(n(k - near), n(near - k)), first = st.full.map((f, k) => (f && !st.full[n(k - 1)] ? k : -1)).filter((k) => k >= 0); st.top = first.length ? first.sort((a, b) => far(a) - far(b))[0] : n(near); return st.top;
+      const n = (k) => ((k % N) + N) % N, far = (k) => Math.min(n(k - near), n(near - k)), first = st.full.map((f, k) => (f && (g.red || !st.full[n(k - 1)]) ? k : -1)).filter((k) => k >= 0); st.top = first.length ? first.sort((a, b) => far(a) - far(b))[0] : n(near); return st.top;
     },
     // the sling makes a stone heavier; the matches light whatever was thrown
     toss(kind, hard) {

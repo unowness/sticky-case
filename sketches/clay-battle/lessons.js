@@ -11,10 +11,10 @@ export function makeLessons(store = none, afresh = false) {
   const keep = () => { try { store.setItem(KEY, JSON.stringify(is)); } catch { /* a closed window keeps nothing */ } }, count = (list, k) => { is[list][k] = (is[list][k] || 0) + 1; keep(); };
   const known = (k) => (is.done[k] || 0) >= NEED[k] || (is.seen[k] || 0) >= (MOST[k] || Infinity);
   return { known, done(k) { if (!known(k)) count('done', k); }, seen(k) { if (k && !known(k)) count('seen', k); },
-    // `dart`: one lies before the hammer; `dry`: he has just pulled the trigger on nothing; `kind`: what is in his hand; `drink`: it can be drunk, `thirst`: he needs it; `bane`: what the foe cannot stand waits on the ring; `glint`: a glint comes over the drum in this fight (sign.js)
-    next({ dart, dry, kind, drink, thirst, bane, glint = true }) {
+    // `dart`: one lies before the hammer; `dry`: he has just pulled the trigger on nothing; `kind`: what is in his hand; `drink`: it can be drunk, `thirst`: he needs it; `bane`: what the foe cannot stand waits on the ring; `glint`: a glint comes over the drum in this fight (sign.js); `quick`: a plain tap hits: with the cork rifle it does not, so there he is told of the glint first
+    next({ dart, dry, kind, drink, thirst, bane, glint = true, quick = true }) {
       if (!dart) return dry || !known('reload') ? 'reload' : null;
-      if (!known('shoot')) return 'shoot';
+      if (!quick) { if (glint && !known('glint')) return 'glint'; } else if (!known('shoot')) return 'shoot';
       if (thirst && drink && !known('drink')) return 'drink';
       if (bane && !known('swap')) return 'swap';
       if (kind && !known('throw')) return 'throw';

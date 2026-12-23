@@ -72,7 +72,7 @@ export const by = (worn, field) => worn.find((id) => TRINKETS[id] && field in TR
 // What stands under each when it is offered: its name, painted, and its rule, typed (narrative-designer's pass, docs/concept/rogue/words.md, 2026-12-19; the gum's and the coin's
 // lines are its plainer second readings, «Fake Mustache» its own fallback, because the stick alone did not say «fake»). A name has 13 signs at most, a line 33.
 export const SAYS = {
-  monocle: ['Monocle', 'Crit window 50% wider'], horseshoe: ['Horseshoe', "The drum's last dart crits"], gum: ['Bubble Gum', 'First crit a fight delays him'], loader: ['Lucky Six', 'Reload fills all 6, not 3'],
+  monocle: ['Monocle', 'Crit window 50% wider'], horseshoe: ['Horseshoe', "The drum's last dart crits"], gum: ['Bubble Gum', 'First crit a fight delays him'], loader: ['Lucky Six', 'Reload fills the whole drum'],
   sling: ['Slingshot', 'Stones hit +2'], thermos: ['Thermos', 'Coffee heals 2x as much'], matches: ['Matchbook', 'Throws burn for 2 moves'], lens: ['Magnifier', 'Hated things work 3x, not 2x'],
   star: ['Tin Star', 'Blows hit you 1 less'], duck: ['Rubber Duck', 'Ducking a blow heals 2'], coin: ['Lucky Coin', 'Once a run, a KO leaves you on 1'], sauce: ['Hot Sauce', 'You hit +1, foes hit +2'],
   gumshoes: ['Gumshoes', 'Walk 25% faster'], key: ['Wind-Up Key', '+15 seconds on every map'], tache: ['Fake Mustache', 'Nobody chases you'], lunch: ['Lunchbox', 'Start each map with a coffee'],

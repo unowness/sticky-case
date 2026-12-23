@@ -89,19 +89,19 @@ export function makeClay(W, H, tvTexture, at, moonlit = false) {
   const heart = new THREE.Group(); heart.position.z = 2; hp.add(heart); { const s = new THREE.Shape(); s.moveTo(0, -13); s.bezierCurveTo(-17, -1, -15, 13, -6, 12); s.bezierCurveTo(-2, 12, 0, 8, 0, 6); s.bezierCurveTo(0, 8, 2, 12, 6, 12); s.bezierCurveTo(15, 13, 17, -1, 0, -13); let g = new THREE.ExtrudeGeometry(s, { depth: 3, bevelThickness: 4, bevelSize: 2.4, bevelSegments: 4, curveSegments: 10 }); g.deleteAttribute('uv'); g.deleteAttribute('normal'); mesh(knead(mergeVertices(g, 0.01), 0.5, 10), M.heart, heart); }
 
   // ---------- the drum ----------
-  const [dx, dy, dr] = at.drum, drum = spot(dx, dy), turn = new THREE.Group(); drum.add(turn); turn.position.z = 23; drum.rotation.set(-0.2, -0.16, 0);      // half its thickness: it leans about its own middle, or it would stand four points beside its place
+  const [dx, dy, dr] = at.drum, drum = spot(dx, dy), turn = new THREE.Group(), six = new THREE.Group(); drum.add(turn); turn.add(six); turn.position.z = 23; drum.rotation.set(-0.2, -0.16, 0);      // half its thickness: it leans about its own middle, or it would stand four points beside its place
   const R = dr * 0.62, hr = dr * 0.262, face = new THREE.Shape(); face.absarc(0, 0, dr - 7, 0, Math.PI * 2);
   for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, h = new THREE.Path(); h.absarc(Math.sin(a) * R, Math.cos(a) * R, hr, 0, Math.PI * 2, true); face.holes.push(h); }
   for (let k = 0; k < 6; k++) { const a = (k + 0.5) * Math.PI / 3, h = new THREE.Path(); h.absarc(Math.sin(a) * (dr - 2), Math.cos(a) * (dr - 2), dr * 0.085, 0, Math.PI * 2, true); }
-  let body = new THREE.ExtrudeGeometry(face, { depth: 34, bevelEnabled: true, bevelThickness: 6, bevelSize: 6, bevelSegments: 4, curveSegments: 40, steps: 1 }); body.deleteAttribute('uv'); body.deleteAttribute('normal'); body = mergeVertices(body, 0.01); body.translate(0, 0, -40); mesh(knead(body, 1.7, 40).toNonIndexed(), M.drum, turn);
-  { const g = turn.children[0].geometry; creased(g, 0.75); }
-  const back = new THREE.CircleGeometry(dr - 9, 40); mesh(back, M.hole, turn, 0, 0, -30);
-  const hub = new THREE.SphereGeometry(dr * 0.2, 22, 16); hub.scale(1, 1, 0.55); mesh(knead(hub, 0.9, 14), M.hub, turn, 0, 0, 2);
+  let body = new THREE.ExtrudeGeometry(face, { depth: 34, bevelEnabled: true, bevelThickness: 6, bevelSize: 6, bevelSegments: 4, curveSegments: 40, steps: 1 }); body.deleteAttribute('uv'); body.deleteAttribute('normal'); body = mergeVertices(body, 0.01); body.translate(0, 0, -40); mesh(knead(body, 1.7, 40).toNonIndexed(), M.drum, six);      // `six`: the toy revolver's; those of the weapons he finds: drums.js
+  { const g = six.children[0].geometry; creased(g, 0.75); }
+  const back = new THREE.CircleGeometry(dr - 9, 40); mesh(back, M.hole, six, 0, 0, -30);
+  const hub = new THREE.SphereGeometry(dr * 0.2, 22, 16); hub.scale(1, 1, 0.55); mesh(knead(hub, 0.9, 14), M.hub, six, 0, 0, 2);
   // A dart's cup, made once: what sticks to the glass, what marks a choice in Settings. In the drum the darts are seen from behind, as the one who shoots
   // sees his drum (the owner, 2026-12-19: «Барабан как будто на нас смотрит, он должен смотреть в обратную сторону», «Барабан со спины»): in each chamber
   // a cap on a dark shaft sunk in the chamber (frame-critic: two lumps of one paint read as pegs); the cups look at the foe. `cups` keeps its name: a chamber shown full.
   const cup = new THREE.Group(); { const r = hr * 0.84; mesh(knead(new THREE.LatheGeometry([[0.01, -8], [r * 0.5, -6], [r * 0.92, 5], [r, 9], [r * 0.9, 11], [r * 0.72, 6], [r * 0.4, 1], [0.01, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 24).rotateX(Math.PI / 2), 0.4, 10), M.cup, cup); mesh(new THREE.SphereGeometry(r * 0.3, 12, 10), M.cup, cup, 0, 0, 3); }
-  const cups = Array.from({ length: 6 }, (_, k) => { const a = k * Math.PI / 3, g = new THREE.Group(); g.position.set(Math.sin(a) * R, Math.cos(a) * R, -9); turn.add(g);
+  const cups = Array.from({ length: 6 }, (_, k) => { const a = k * Math.PI / 3, g = new THREE.Group(); g.position.set(Math.sin(a) * R, Math.cos(a) * R, -9); six.add(g);
     mesh(knead(new THREE.CylinderGeometry(hr * 0.34, hr * 0.38, 26, 20).rotateX(Math.PI / 2), 0.3, 8), M.shaft, g, 0, 0, -14);
     const cap = new THREE.SphereGeometry(hr * 0.5, 22, 12); cap.scale(1, 1, 0.42); mesh(knead(cap, 0.5, 10), M.nock, g, 0, 0, 8); return g; });
 
@@ -110,7 +110,7 @@ export function makeClay(W, H, tvTexture, at, moonlit = false) {
   const star = spot(0, 0, 60); { let g = new THREE.ExtrudeGeometry(starShape, { depth: 6, bevelThickness: 4, bevelSize: 3, bevelSegments: 3 }); mesh(g, M.star, star); } star.visible = false;
 
   const hurts = (v, size, mat) => { const g = star.userData.num; if (g) star.remove(g); const n = star.userData.num = figure(v, size, { face: mat }); n.position.z = 13; star.add(n); };
-  return { limbs, stick() { const [x, y] = [[-0.72, 0.5], [0.6, -0.62], [0.1, 0.8], [-0.5, -0.7], [0.85, 0.4], [-0.95, -0.1], [0.3, -0.1], [-0.2, 0.1], [0.95, -0.2]][stuck.userData.n++ % 9], c = cup.clone(); c.visible = true; c.position.set(gx + x * gw * 0.4, by + y * gh * 0.36, 16); c.rotation.set(0.1, x * 0.3, x); c.scale.setScalar(0.62); stuck.add(c); if (stuck.children.length > 9) stuck.remove(stuck.children[0]); }, unstick() { stuck.clear(); stuck.userData.n = 0; }, root, M, key, fill, spot, mesh, put, scene, camera, tv, knob, feelers, hp, blow, drum, turn, cups, cup, star, heart,
+  return { limbs, stick() { const [x, y] = [[-0.72, 0.5], [0.6, -0.62], [0.1, 0.8], [-0.5, -0.7], [0.85, 0.4], [-0.95, -0.1], [0.3, -0.1], [-0.2, 0.1], [0.95, -0.2]][stuck.userData.n++ % 9], c = cup.clone(); c.visible = true; c.position.set(gx + x * gw * 0.4, by + y * gh * 0.36, 16); c.rotation.set(0.1, x * 0.3, x); c.scale.setScalar(0.62); stuck.add(c); if (stuck.children.length > 9) stuck.remove(stuck.children[0]); }, unstick() { stuck.clear(); stuck.userData.n = 0; }, root, M, key, fill, spot, mesh, put, scene, camera, tv, knob, feelers, hp, blow, drum, turn, six, glints: [M.drum, M.hub, M.nock], cups, cup, star, heart,
     // both tell how many leaves are going to fall
     setHp: (v) => { heart.userData.few = v < 7; return hpLeaves.set(String(v).padStart(2), v < 7); }, setBlow: (v, hot) => blowLeaves.set(v, hot), leaves(dt) { hpLeaves.frame(dt); blowLeaves.frame(dt); },
     // two knocks and a rest; quicker when little is left

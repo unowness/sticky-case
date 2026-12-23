@@ -5,6 +5,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { load } from './cel.js';
 import { GAMMA_NAME } from './gamma.js';
 import { IDS } from './trinkets.js';
+import { GUN_IDS } from './guns.js';
 import { bob } from './float.js';
 
 // where the column stands: the heart's own axis (frames.js FRAME.hp [32, 197]) and the top edge of the first; how large one is, the gap between two outlines, points. One under
@@ -18,8 +19,8 @@ const FIT = { lunch: 0.8, coin: 0.8, loader: 0.8 };
 function span(t) { const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(t.image, 0, 0, N, N); const d = x.getImageData(0, 0, N, N).data; let a = N, b = -1, e = N, f = -1;
   for (let i = 0; i < N * N; i++) if (d[i * 4 + 3] > 40) { const px = i % N, py = (i - px) / N; a = Math.min(a, px); b = Math.max(b, px); e = Math.min(e, py); f = Math.max(f, py); }
   return b < a ? { wide: 1, tall: 1, mid: [0, 0] } : { wide: (b - a + 1) / N, tall: (f - e + 1) / N, mid: [(a + b + 1) / 2 / N - 0.5, (e + f + 1) / 2 / N - 0.5] }; }
-let all = null;
-export const kitArt = () => (all ||= Promise.all(IDS.map(async (id) => { const t = await load(`art/kit/${GAMMA_NAME}/${id}.webp`, false, true); Object.assign(t.userData, span(t)); return [id, t]; })).then(Object.fromEntries));
+const pictures = (ids) => Promise.all(ids.map(async (id) => { const t = await load(`art/kit/${GAMMA_NAME}/${id}.webp`, false, true); Object.assign(t.userData, span(t)); return [id, t]; })).then(Object.fromEntries); let all = null, guns = null;
+export const kitArt = () => (all ||= pictures(IDS)), gunArt = () => (guns ||= pictures(GUN_IDS));      // the weapons (guns.js) are photographed the same way and lie beside them; only the map shows them (../cel-walk/armed.js)
 const plane = new THREE.PlaneGeometry(1, 1);
 // one trinket on its own: a flat picture `size` points across (less for what fills its square); the same picture lies in the offer (../cel-walk/pick.js)
 export function trinket(art, id, size) { const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: art[id], transparent: true, alphaTest: 0.04, depthWrite: false })); m.scale.setScalar(size * (FIT[id] || 1)); m.name = `trinket ${id}`; return m; }

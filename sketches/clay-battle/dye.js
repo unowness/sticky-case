@@ -7,6 +7,12 @@ import { askData } from './ask.js';
 const me = (n) => (g) => g.me[n], at = (n, k) => (g, p) => (k === undefined ? p[n] : p[n][k]), ink = (g) => g.ink, foe = (who, n) => (g) => g.foes[who][n], stand = (n) => (g) => g.stands[n], ui = (n) => (g) => g.ui[n], half = (a, b, t = 0.5) => (g, p) => mix(a(g, p), b(g, p), t);
 const SLEUTH = [['#0c0a14', ink], ['#d5ad77', me('coat')], ['#9d7e63', me('hat')], ['#5d3a39', me('coatShade')], ['#744a3e', me('boot')], ['#2e1c23', me('bootDark')], ['#f8f1de', me('glove')], ['#f4f8fc', me('steel')], ['#93a1be', me('steelDark')], ['#c6323b', me('lining')], ['#7a1a2a', me('liningShade')], ['#463a5a', me('fold')], ['#61528f', me('fold')], ['#dca23e', me('sole')]];
 const GUN = [['#0c0b14', ink], ['#c3cdde', me('steel')], ['#aab7cc', half(me('steel'), me('steelDark'), 0.45)], ['#7a869f', me('steelDark')], ['#4c5262', half(me('steelDark'), ink)], ['#744940', me('boot')], ['#503330', me('bootDark')]];
+// the weapons he finds, held (gun3d.py): what they have beside the sleuth's own paints. What flies out of one has the same colours in every gamma (shots.js), so has what is ready in it; soap is deeper here, for the light of the scene is laid over it (glue.js)
+const HELD = {
+  lighter: [['#ee5a24', () => '#ee5a24'], ['#ffd23c', () => '#ffd23c'], ['#545a6e', half(me('steelDark'), ink)]],
+  pipe: [['#c8702a', () => '#c26a26'], ['#8a4a1c', () => '#7e4220'], ['#f0a850', () => '#e89a48'], ['#bfe0ee', () => '#aad6ec'], ['#8fc0d6', () => '#72aed0'], ['#545a6e', half(me('steelDark'), ink)]],
+  cork: [['#e09040', () => '#d3a468'], ['#a05c20', () => '#8e6236'], ['#ffc070', () => '#ecc891']],
+};
 // each foe twice: as the painter drew him, and as scenes.js lifts him; the same roles in the same order
 const FOES = {
   garden: { role: ['body', 'body', 'bodyShade', 'black', 'ivy', 'ivy', 'tool', 'glove', 'lens', 'tooth'], raw: ['#615a42', '#4d4837', '#2f2a1f', '#0b0b0a', '#2a431c', '#1c2a17', '#7a4a32', '#dad7d1', '#b9d8dc', '#efe2bd'], lifted: ['#86a23c', '#86a23c', '#41602f', '#121d3e', '#1f7a5a', '#1f7a5a', '#c8ccd2', '#f6eeda', '#cfeef0', '#f6ecc8'] },
@@ -57,7 +63,7 @@ const BARS = [['#0c0a11', ink], ['#f7f4e4', ui('hp')], ['#3c4f92', (g) => g.bg[2
 
 // which table a sheet is repainted by: [roles, place]
 function tableOf(path) {
-  const n = path.split('/').at(-1).replace('.webp', ''), [a, b] = n.split('-'); if (n === 'sleuth-gun') return [GUN]; if (a === 'sleuth' || n === 'cover-sleuth') return [SLEUTH]; if (COVER[n]) return [COVER[n]]; if (SCENE[n]) return [SCENE[n][1], SCENE[n][0]];
+  const n = path.split('/').at(-1).replace('.webp', ''), [a, b] = n.split('-'); if (n === 'sleuth-gun') return [GUN]; if (path.includes('art/held/')) return [[...SLEUTH, ...(HELD[a] || [])]]; if (a === 'sleuth' || n === 'cover-sleuth') return [SLEUTH]; if (COVER[n]) return [COVER[n]]; if (SCENE[n]) return [SCENE[n][1], SCENE[n][0]];
   if (SKY[a] && ['open', 'low', 'sky', 'moon'].includes(b)) return [sky(a), a]; if (SKY[a] && b === 'far') return [FAR[a], a]; if (SKY[a] && b === 'ground') return [GROUND[a], a];
   if (a === 'tv') { const w = { cuckoo: 'clocks', mole: 'gate', madame: 'hollow', foe: 'garden' }[b]; if (b === 'set') return [BARS]; if (w && b !== 'foe') return [[...asIs(w, 'raw'), ['#fdc404', (g) => g.bg[0]]]]; }
   return null;

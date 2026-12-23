@@ -41,10 +41,11 @@ const lightOf = (r, g, b) => { const q = key18(r, g, b); if (LQ[q] < 0) { lab(r,
 
 // ---------- SHADE ----------
 // a sheet holds few colours many times over: each is worked out once, by its 18 bits (as dye.js does)
-function shade(d, n, paints) {
+function shade(d, n, paints, given) {
   const o = [0, 0, 0], fold = lab(...hex(paints.fold), [0, 0, 0]), moon = lab(...hex(paints.moon), [0, 0, 0]), hist = new Uint32Array(1024), Ls = new Float32Array(1 << 18).fill(-1), out = new Int32Array(1 << 18).fill(-2); let count = 0;
   for (let i = 0, k = 0; i < n; i++, k += 4) if (d[k + 3] > 127) { const q = (d[k] >> 2) << 12 | (d[k + 1] >> 2) << 6 | d[k + 2] >> 2; let L = Ls[q]; if (L < 0) L = Ls[q] = lab(d[k], d[k + 1], d[k + 2], o)[0]; hist[Math.min(1023, Math.max(0, Math.floor(L * 1023)))]++; count++; }
   let body = 0.5; for (let i = 0, run = 0; i < 1024; i++) { run += hist[i]; if (run >= count * T.body) { body = i / 1023; break; } }
+  if (given) body = given;
   const px = [0, 0, 0];
   for (let i = 0, k = 0; i < n; i++, k += 4) {
     if (!d[k + 3]) continue; const q = (d[k] >> 2) << 12 | (d[k + 1] >> 2) << 6 | d[k + 2] >> 2; let v = out[q];
@@ -57,6 +58,7 @@ function shade(d, n, paints) {
     }
     if (v >= 0) { d[k] = v >> 16; d[k + 1] = v >> 8 & 255; d[k + 2] = v & 255; }
   }
+  return body;
 }
 
 // ---------- MOON ----------
@@ -85,7 +87,7 @@ function light(m, w, h, sigma, slope, lx, ly, lz, e0, e1) {      // a height fro
   return out;
 }
 function moon(d, W, H, o) {
-  const f = W / (o.pts * 3), step = W > 900 ? 3 : W > 450 ? 2 : 1, gw = Math.ceil(W / step), gh = Math.ceil(H / step), per = 3 * f / step;      // grid cells per point of the screen
+  const f = W / (o.pts * 3), step = o.step || (W > 900 ? 3 : W > 450 ? 2 : 1), gw = Math.ceil(W / step), gh = Math.ceil(H / step), per = 3 * f / step;      // grid cells per point of the screen
   const a = new Float32Array(gw * gh), share = 1 / 255 / (step * step);
   for (let y = 0; y < H; y++) { const row = ((y / step) | 0) * gw; for (let x = 0, k = y * W * 4 + 3; x < W; x++, k += 4) a[row + ((x / step) | 0)] += d[k] * share; }
   let m = blur(a.map((v) => (v > 0.5 ? 1 : 0)), gw, gh, T.tidy * per); m = m.map((v) => sm(0.35, 0.65, v)); const r = blur(m, gw, gh, T.round * per); m = m.map((v, i) => v * sm(0.3, 0.7, r[i]));
@@ -113,7 +115,11 @@ function moon(d, W, H, o) {
 
 // the sleuth fights in every place: his moon is the mean of all of theirs, not the first one's
 const MOONS = (() => { const all = Object.values(GAMMA.places).map((p) => hex(p.moon)); return `#${[0, 1, 2].map((c) => Math.round(all.reduce((t, q) => t + q[c], 0) / all.length).toString(16).padStart(2, '0')).join('')}`; })();
-// `o`: pts, the sheet's width on the screen in points; from, its middle on the screen; to, the moon's middle; place, whose moon (none: the sleuth's)
+// a flame is its own light: neither the night nor the moon is laid over it (`o.glows`). Its orange and its yellow, and none of the sleuth's paints in any gamma
+const fire = (d, k) => d[k] - d[k + 2] > 185 && d[k + 1] - d[k + 2] > 40;
+// `o`: pts, the sheet's width on the screen in points; from, its middle on the screen; to, the moon's middle; place, whose moon (none: the sleuth's).
+// A piece of a sheet that was glued before (stage.js, `arm`) is given that sheet's `from`, its `step` and its `body` (left in `t.body`), and comes out as the whole would;
+// `his`, which of its pixels are the weapon's, and `mid`, the body it is shaded by: the same in every cel, or a pipe turns from orange to violet when he is struck. `glows`: its fire stays as it is painted
 // it gives the page a breath before each sheet, so that a map walking beside it (cel-walk) is not held for the whole bake
 export async function glue(t, o) {
   await new Promise((r) => setTimeout(r, 0));
@@ -121,6 +127,8 @@ export async function glue(t, o) {
   if (!own) { c.width = img.width; c.height = img.height; }
   const x = c.getContext('2d', { willReadFrequently: true }); if (!own) x.drawImage(img, 0, 0);
   const W = c.width, H = c.height, px = x.getImageData(0, 0, W, H), paints = { fold: GAMMA.me.fold, moon: o.place ? GAMMA.places[o.place].moon : MOONS };
-  shade(px.data, W * H, paints); moon(px.data, W, H, { ...o, ...paints });
+  const d = px.data, raw = o.his ? d.slice() : null, back = (from, is) => { for (let k = 0; k < d.length; k += 4) if (is(k)) { d[k] = from[k]; d[k + 1] = from[k + 1]; d[k + 2] = from[k + 2]; } };
+  t.body = shade(d, W * H, paints, o.body); if (raw && Math.abs(o.mid - o.body) > 0.03) { const q = raw.slice(); shade(q, W * H, paints, o.mid); back(q, o.his); }
+  moon(d, W, H, { ...o, ...paints }); if (o.glows) back(raw, (k) => fire(raw, k));
   x.putImageData(px, 0, 0); t.image = c; t.needsUpdate = true; return t;
 }

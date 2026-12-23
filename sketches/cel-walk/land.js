@@ -4,8 +4,9 @@ import * as THREE from '../../vendor/three/three.module.js';
 import { TUNING } from '../../core/tuning.js';
 import { makeWorld, pathDistance, isWalkable } from '../../core/world.js';
 import { stream } from '../../core/rng.js';
+import { findPath } from '../../core/path.js';
 import { PLACES, NAMES } from './places.js';
-import { LYING } from './run.js';
+import { LYING, tour } from './run.js';
 
 const TAU = Math.PI * 2, REACH = 9.5;      // a place ends this far from its camp, m; past it the country of the whole map begins again
 
@@ -57,7 +58,17 @@ export function makeLand(seed, base = 'garden') {
     const x = lie.range(3, N - 3), z = lie.range(3, N - 3), home = Math.hypot(x - start.x, z - start.z); if (pathDistance(world, x, z) > 1.3 || !isWalkable(world, x, z) || home < 1.8 || (k < 5 && home > 8)) continue;
     if (things.some((t) => Math.hypot(t.x - x, t.z - z) < 3) || yard(x, z) < 2.5) continue; things.push({ kind: kinds[k], x, z, phase: lie.range(0, TAU) }); k++;
   }
-  return { T, world, base, camps, placeOf, cards, things };
+
+  // Where a weapon lies (armed.js): off the road, but in sight for whoever goes the shortest way through the three pictures (half a screen is 4.6 m), on ground he can walk to, away from the foes. Of the places that will do, the one that stands clear of the trees from most sides; its own stream, so nothing else moves
+  const hide = stream(seed, 'cel.weapon'), tallOnes = cards.filter((c) => c.height > 1.4), SIDES = Array.from({ length: 8 }, (_, k) => [Math.sin(k * TAU / 8), Math.cos(k * TAU / 8)]), covered = (x, z, [sx, sz]) => tallOnes.some((c) => { const dx = c.x - x, dz = c.z - z, near = dx * sx + dz * sz; return near > 0.2 && near < c.height * 0.93 && Math.abs(dx * sz - dz * sx) < 0.4 + c.height * 0.16; });
+  const { points } = tour(world), aside = (x, z) => { let d = 99; for (let k = 1; k < points.length; k++) { const a = points[k - 1], b = points[k], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(a.x + dx * t - x, a.z + dz * t - z)); } return d; };
+  let nook = null; for (let tries = 0, good = 0; tries < 6000 && good < 40; tries++) {
+    const x = hide.range(3, N - 3), z = hide.range(3, N - 3), home = Math.hypot(x - start.x, z - start.z), off = pathDistance(world, x, z), loose = tries > 4000;
+    if (home < 5 || home > (loose ? 22 : 15) || off < (loose ? 1.6 : 2.2) || yard(x, z) < 5.5 || !isWalkable(world, x, z) || aside(x, z) > 4 || aside(x, z) < 1.2 || tallOnes.some((c) => Math.hypot(c.x - x, c.z - z) < 1.3) || things.some((t) => Math.hypot(t.x - x, t.z - z) < 1.8) || world.crystals.some((c) => Math.hypot(c.x - x, c.z - z) < 3)) continue;
+    const clearly = SIDES.reduce((n, s, k) => n + (covered(x, z, s) ? 0 : k === 1 ? 3 : 1), 0); if ((!nook || clearly > nook.clearly) && findPath(world, start, { x, z })) nook = { x, z, phase: hide.range(0, TAU), clearly }; good++;      // the second side is the one the camera begins from
+  }
+  if (nook) for (let k = cards.length - 1; k >= 0; k--) if (cards[k].name.startsWith('tuft') && Math.hypot(cards[k].x - nook.x, cards[k].z - nook.z) < 1.3) cards.splice(k, 1);      // no grass grows through it
+  return { T, world, base, camps, placeOf, cards, things, nook };
 }
 
 // ---------- the ground ----------
