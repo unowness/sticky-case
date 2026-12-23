@@ -47,10 +47,9 @@ const cover = (n, k) => (g) => g.cover[n][k], COVER = {
   'cover-far': [['#141b56', cover('far', 0)], ['#1c2471', cover('far', 1)], ['#293594', cover('far', 2)], ['#f4ecd0', ui('hp')], ['#f6b83c', (g) => g.places.garden.window]],
   'cover-near': [['#11133e', cover('near', 0)], ['#1c2262', cover('near', 1)]], 'cover-edge': [['#080813', cover('edge', 0)], ['#2e412c', cover('edge', 1)]],
 };
-// The portrait and the last picture are scenes put together from all of it. `is`: the place whose roles they take. The nine photographs (evidence-*) have no table: each keeps the four or five paints of its own
-// night in every gamma, as a photograph would (drawn after the owner's covers, 2026-12-22).
+// The last picture is a scene put together from all of it. `is`: the place whose roles it takes. The nine photographs (evidence-*) and the portrait they turn into have no table: each keeps the four or five paints
+// of its own night in every gamma, as a photograph would (drawn after the owner's covers, 2026-12-22; the portrait 2026-12-23).
 const all = (...l) => l.flatMap((w) => asIs(w, 'lifted')), SCENE = {
-  portrait: ['garden', [['#0b0a0d', ink], ['#251c39', (g) => g.channels[0][0]], ['#3e3158', (g) => g.channels[0][1]], ['#64428a', (g) => g.places.gate.sky], ['#6a6276', half(ui('tv'), ink, 0.3)], ['#a8a0ac', ui('tv')], ['#f0e6cf', ui('hp')], ['#e0f19a', at('moon')], ['#439145', (g) => g.foes.garden.ivy], ['#d6d674', ui('card')], ['#ba393e', ui('cup')], ['#bd3d95', foe('hollow', 'cap')], ['#b370ba', half(foe('hollow', 'cap'), ui('tv'), 0.4)], ['#3c9aa8', foe('gate', 'cloak')], ['#3c4f92', (g) => g.places.garden.sky]]],
   'final-heap': ['garden', [...all('garden', 'gate', 'clocks', 'hollow'), ['#0f0e1c', ink], ['#202336', at('rock', 1)], ['#3f4267', at('rock', 2)], ['#5a5767', at('rock', 3)], ['#1a363b', foe('garden', 'bodyShade')], ['#5b772f', foe('garden', 'body')], ['#942746', foe('hollow', 'cap')], ['#1f6561', foe('gate', 'cloak')], ['#322d4a', foe('hollow', 'dress')], ['#f3d676', at('moon')], ['#b08b6d', me('hat')], ['#877a73', ui('tv')]]],
   'final-sleuth': ['garden', [...SLEUTH, ['#98939d', ui('tv')], ['#e6dcc5', ui('hp')], ['#ed777b', foe('gate', 'nose')], ['#24458f', at('sky')], ['#5a6365', half(ui('tv'), ink, 0.4)], ['#c8b848', (g) => g.places.clocks.sky]]],
 };
