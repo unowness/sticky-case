@@ -285,7 +285,7 @@ async function timeOut() {
 }
 
 // the fight is another page in the same set: loaded while he walks, called by a blizzard, and it answers with who fell
-const guest = document.createElement('iframe'); guest.title = 'The fight'; guest.tabIndex = -1; let ready = false, against = null; const loadGuest = () => { if (!guest.src) { guest.src = here(`../clay-battle/index.html?map=1&fx=${look.fx}&gamma=${GAMMA_NAME}${HANDED ? '&mirror=1' : ''}${Q.has('fps') ? '&fps=1' : ''}${Q.has('mute') ? '&mute=1' : ''}`); phone.append(guest); } };
+const guest = document.createElement('iframe'); guest.title = 'The fight'; guest.tabIndex = -1; let ready = false, against = null; const loadGuest = () => { if (!guest.src) { guest.src = here(`../clay-battle/index.html?map=1&fx=${look.fx}&gamma=${GAMMA_NAME}${HANDED ? '&mirror=1' : ''}${Q.has('fps') ? '&fps=1' : ''}${Q.has('hints') ? `&hints=${Q.get('hints')}` : ''}${Q.has('mute') ? '&mute=1' : ''}`); phone.append(guest); } };
 async function blizzard(from, to) { if (calm) { crt.snow.value = to; await wait(120); return; } for (let k = 0; k <= 4; k++) { crt.t.value = Math.random() * 90; crt.snow.value = from + (to - from) * k / 4; await wait(40); } crt.snow.value = to > 0.5 ? 1 : 0; }      // a fifth of a second each way; a third until 2026-12-20
 // It snows until the fight's page is there. One picture of its sixty lost on the way, and it never came: after 20 s it is asked for again
 async function fightReady() { loadGuest(); for (let n = 1; !ready; n++) { crt.t.value = Math.random() * 90; await wait(60); if (n % 333 === 0) guest.contentWindow.location.reload(); } }

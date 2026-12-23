@@ -44,8 +44,13 @@ export const THINGS = {
 export const HAND = 4;
 export function deal(bag, rnd) { const rest = [...bag], hand = []; while (hand.length < HAND && rest.length) hand.push(rest.splice(Math.floor(rnd() * rest.length), 1)[0]); return { hand, rest }; }
 export const KINDS = Object.keys(THINGS), START = ['stone', 'stone', 'coffee'];      // every kind; what he has at the gate of the first map
-// A tap just before his blow lands: he ducks. `early`: how long before it the tap still counts, ms. Only the first tap is heard.
-export const DUCK = { early: 360 };
+// His blow comes so long after the word, ms, a number for each map; a tap in that time ducks under it. There is no chance in it. guess: the numbers.
+// A tap that came before the word does no harm (till 2026-12-22 it was the only one that was heard, and the blow landed), but a finger that hammers is not heard: only a tap after `calm` ms of rest.
+export const DUCK = { early: [600, 480, 360], calm: 250 };
+// one blow; `tap`: is it heard as a duck; times in ms, from any one clock
+export function makeDuck(map) {
+  let last = -Infinity, said = false; const d = { ms: DUCK.early[Math.min(map, DUCK.early.length - 1)], safe: false, say() { said = true; }, tap(t) { const calm = t - last >= DUCK.calm; last = t; if (said && calm) d.safe = true; return said && calm; } }; return d;
+}
 
 // the monocle widens the critical moment; the common one is never narrower than 40 ms round it
 export function aimed(ms, worn = []) { if (ms < SHOT.hold) return 'sure'; const sharp = SHOT.sharp * rulesOf(worn).sharp, off = Math.abs(ms - SHOT.close); return off <= sharp ? 'crit' : off <= Math.max(SHOT.fair, sharp + 40) ? 'hit' : 'graze'; }
@@ -75,6 +80,10 @@ export function makeFight(id, hp = FULL, map = 0, worn = [], spent = [], { sneak
       if (how === 'crit') st.crits++; out.hurt = hit(Math.max(1, SHOT[how] + k.plus + more)); if (lucky) out.lucky = true; if (how === 'crit' && k.stick && st.foe && !st.gummed) { st.blow += k.stick; st.gummed = true; out.stuck = k.stick; } return out;
     },
     load() { if (st.loading >= (k.load || LOAD)) return false; for (let n = 0; n < CHAMBERS; n++) { const q = (st.top + n) % CHAMBERS; if (!st.full[q]) { st.loading++; return st.full[q] = true; } } return false; },
+    // The drum has been turned and let go with the chamber `near` before the hammer: it clicks on to the first dart of the row, so that whatever lies in it is fired without a dry click between.
+    settle(near) {
+      const n = (k) => ((k % CHAMBERS) + CHAMBERS) % CHAMBERS, far = (k) => Math.min(n(k - near), n(near - k)), first = st.full.map((f, k) => (f && !st.full[n(k - 1)] ? k : -1)).filter((k) => k >= 0); st.top = first.length ? first.sort((a, b) => far(a) - far(b))[0] : n(near); return st.top;
+    },
     // the sling makes a stone heavier; the matches light whatever was thrown
     toss(kind, hard) {
       const t = THINGS[kind], x = twice(kind); if (x > 1) st.banes++; const out = { kind, twice: x > 1, free: !!t.free, hurt: hit((hard ? t.hard : t.soft) * (t.fear || t.burn || t.time ? 1 : x) + (kind === 'stone' ? k.stone : 0) + k.plus) };

@@ -3,7 +3,7 @@
 // row under it; everything else is large and lies on one another, as in a collage, and may run out of the picture: the sleuth, the drum under the thumb, the stone in the hand.
 // `hero`: size, steps right and down, round his near boot. `mound`: the point of the ground the foe stands on, `land`: how large that ground is; `step`: where his feet are from there; `size`: how much
 // larger he is; `foe`: his own step right and down, so that all of him is on the screen, the cup of the dart off his face. `moon`: steps right and down, size. `tv`: its box; `hp`: the middle of the heart; `blow`: the end of the row under the
-// name; `hurt`: where the number of his own wound falls. `drum`, `hand`: the middle and the half-width of what the thumbs hold; `wait`: the things that wait their turn, the next one first: where, how large.
+// name; `hurt`: where the number of his own wound falls. `drum`, `hand`: the middle and the half-width of what the thumbs hold; `wait`: the things that wait their turn, the next one first: where, how large; `says`: how far under the middle of the hand the tag of a drink lies (bag.js), under the ring; what is typed stands over it (hints.js).
 // `map`: the same for the map; `at`: where his feet stand, a share of the height; `him`: how much larger he is; `clock`: the middle of its last leaf; `cup`: how long the coffee holds; `slots`: the middle
 // of the last of the three photographs and the step to the next; `pocket`: the first of the four, the step; `free`: how high the signs at the edge may go under the set, under the photographs; `foot`: how
 // low under the clock, elsewhere; `side`: how near to an edge.
@@ -13,7 +13,7 @@
 // from its lower outer corner, so that its margins to the edge and the bar stay; the row's middles on one line again; what waits moved 11 toward the hand, so that it
 // belongs to the hand it waits for and not to the drum (frame-critic, 2026-12-19).
 export const FRAME = { hero: [0.88, -31, -36.6], mound: [300, 448], land: 1.1, step: [-31, 18], size: 1.231, foe: { garden: [-2, 0], gate: [-18, 0], clocks: [8, 12], hollow: [-4, -14] }, moon: [-62, -63.4, 1.012],
-  tv: [19, 26, 150, 140.5], hp: [32, 197], blow: [377, 130], hurt: [105, 422], drum: [99.4, 734.6, 81.4], hand: [322, 734.6, 47.7], wait: [[253, 790, 1.15], [201, 790, 1], [228, 733.6, 1.12]],
+  tv: [19, 26, 150, 140.5], hp: [32, 197], blow: [377, 130], hurt: [105, 422], drum: [99.4, 734.6, 81.4], hand: [322, 734.6, 47.7], wait: [[253, 790, 1.15], [201, 790, 1], [228, 733.6, 1.12]], says: 80.5,
   map: { at: 0.612, him: 1.105, clock: [135, 708.5], cup: [32, 660], slots: [354, 140.5, 51.5], pocket: [54, 794.5, 94.4], free: [276, 214], foot: [610, 699], side: 50 } };
 // How far the camera stands (the owner, 2026-12-20: «Надо отдалить камеру»). A step back and not a zoom: the sleuth, who is near, grows smaller most, the foe and the ground under him less, the sky,
 // the moon and the horizon stay. `him`: the sleuth's size, round his near boot, and `boot`: where that goes, right and down; `foe`: the foe's size and the ground's; `mound`: where the point he stands on

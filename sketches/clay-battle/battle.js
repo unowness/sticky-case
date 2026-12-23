@@ -23,7 +23,9 @@ import { SAYS, makeSign } from './sign.js';
 import { makeSounds } from './sounds.js';
 import { arrived } from './ask.js';
 import { makeSpace } from './music.js';
-import { CHAMBERS, DUCK, FULL, LOAD, SHOT, THINGS, aimed, deal, makeFight, spoils } from './rules.js';
+import { CHAMBERS, FULL, LOAD, SHOT, THINGS, aimed, deal, makeDuck, makeFight, spoils } from './rules.js';
+import { makeHints } from './hints.js';
+import { makeLessons } from './lessons.js';
 import { COLUMN, kitArt, makeKit } from './kit.js';
 import { ICON, even, makeHealth } from '../cel-walk/column.js';
 import { IDS, by } from './trinkets.js';
@@ -56,6 +58,11 @@ const SAY = { smash: makeWord(stage.behind, 'Smash!!', { ...line(HEAD), ...shout
   ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`heal${k + 1}`, sign(`+${k + 1}`, [122, 217, 172, 213])])) };
 // The moves that are left till his blow. Two signs for it were not understood, a thing he strikes with and a glove (the owner, 2026-12-17: «Непонятная иконка ударов вообще»): it is said in words.
 const hitIn = (([a, b]) => makeWord({ root: ui.blow }, 'Hit in', { from: [a, 12], to: [b, 12], cap: SIZE.label, each: 30, order: 80, high: 4, glow: 0, air: 0 }))(LEFTY ? [0, HIT] : [-CARD.w - 8 - HIT, -CARD.w - 8]); hitIn.start();
+// What a new player is shown (hints.js), and what he has learned (lessons.js): ?hints=1 as if he had never played, ?hints=0 none.
+let shelf; try { shelf = localStorage; } catch { /* a closed window keeps nothing */ }
+const SHOWN = Q.get('hints') !== '0', lessons = makeLessons(shelf, Q.get('hints') === '1'), hints = makeHints(ui, { drum: AT.drum, hand: [...AT.stone, SR], side: HANDED ? 1 : -1, W, calm: calmMotion });
+// what his next blow takes, beside the health it takes it from, on its line (../cel-walk/column.js) and in the paint of «Hit in 1»: only when it is one move away
+const threats = {}; let threat = null; function threaten(v) { const w = v ? threats[v] ||= makeWord({ root: ui.hp }, `-${v}`, { from: [63, 14], to: [103, 14], cap: SIZE.label, align: -1, each: 30, order: 80, high: 4, glow: 0, air: 0 }) : null; if (w !== threat) { threat?.hide(); threat = w; w?.start(); } }
 // the foe's name across the sky behind him: a letter goes out for every share of his health
 const names = {}; let title = null;
 function naming(id) { title?.hide(); const t = SCENES[id].name.split(' ').at(-1); title = names[id] ||= makeWord(stage.behind, t, { ...line(TITLE), align: LEFTY ? -1 : 1, cap: SIZE.title, each: 60, order: 3.2, high: 0 }); title.start(); }
@@ -69,7 +76,7 @@ let shouting = 0; const say = async (name, ms) => {
 // ---------- the last pass ----------
 const crt = makeCrt(W, H);
 let pal = PALETTES.alley;
-function look(p, f) { if (p) { pal = PALETTES[p]; stage.paint(pal); ui.paint(pal); crt.dark(pal.ink); dyeWords(pal); health.paint(pal); look.p = p; } if (f) { stage.cut(crt.use(f).cut); look.f = f; } document.querySelectorAll('.lab button').forEach((b) => b.classList.toggle('on', b.dataset.k === stage.now || b.dataset.k === look.f)); }
+function look(p, f) { if (p) { pal = PALETTES[p]; stage.paint(pal); ui.paint(pal); crt.dark(pal.ink); dyeWords(pal); hints.paint(pal); health.paint(pal); look.p = p; } if (f) { stage.cut(crt.use(f).cut); look.f = f; } document.querySelectorAll('.lab button').forEach((b) => b.classList.toggle('on', b.dataset.k === stage.now || b.dataset.k === look.f)); }
 if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const k in SCENES) b(k, SCENES[k].name, () => { if (!s.busy) begin(k); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => look(null, k)); switches(lab, [['sign', AIMS ? 'off' : '', [['', 'GLINT'], ['off', 'AIM BY HOLDING']]], ['far', `${FARS.indexOf(FAR)}`, [['1', 'STEP BACK'], ['2', 'FURTHER'], ['3', 'FURTHEST'], ['0', 'AS IT WAS']]]]); document.body.append(lab); const island = document.createElement('i'); island.className = 'island'; phone.append(island); }
 look(null, chosenFx(Q.get('fx')));      // the address, else the player's two switches (crt.js)
 
@@ -88,7 +95,7 @@ async function show(...list) {
 const POCKETS = ['stone', 'coffee', 'skull', 'flask', 'clock', 'stone', 'coffee'];      // in his pockets when nobody sent him from the map
 const health = makeHealth(ui), setHp = (v) => { ui.setHp(v); health.set(v); };      // his health and the column as on the map: one size to the eye, no black leaves (../cel-walk/column.js; the owner, 2026-12-20)
 const kit = makeKit(ui, even(await kitArt(), COLUMN.size)), flash = (id) => { if (id && kit.flash(id)) sounds.play('glint'); };      // the trinkets he wears (kit.js); one that bends a rule jumps
-let duel = makeFight(FIRST); const s = { busy: false, next: null, hits: 0, misses: 0, guard: false, duckTo: 0, ducked: false };
+let duel = makeFight(FIRST); const s = { busy: false, next: null, hits: 0, misses: 0, guard: false, duck: null, duckTo: 0, dry: false, free: 0, hint: null };
 let lost = 0, torn = 0, sky = 0, skyRed = false, angle = 0, angleTo = 0, kick = 0, press = 0, hpJump = 0, blowJump = 0, flare = 0, melting = false; let map = 0; const flights = [], set = { x: 0, to: 0 }, gone = { x: 0, to: 0 };      // `set`: how far the scenery is struck; `gone`: the television has left
 let hold = null, tail = null;      // what the finger holds; what still moves though he may press again
 // The weight of a hit and the wait after it are two things (2026-12-20: «надо динамичнее бои делать»): a foe is thrown back, a hat flies, a fright shakes him as long as before, but he is free to act
@@ -101,7 +108,7 @@ const calm = () => { foe.show('wait'); foe.dx = 0; foe.sx = foe.sy = 1; };      
 // the fight is over, or not begun: nothing can be pressed but what stands there by itself (the spoils, Play Again)
 const closed = () => melting || loot.on || fallen.on || !duel.hp || !duel.foe;
 // a new fight: another place, another foe; the sleuth and the interface stay
-function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand, worn = (Q.get('kit') || '').split(',').filter((k) => IDS.includes(k)), spent = [], sneak = false) { cutTail(); letGo(); s.next = null; loot.hide(); tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map, worn, spent, { sneak }); kit.set(worn); ui.cups.forEach((c, k) => { c.children[1].material = k === duel.silver ? ui.M.steel : ui.M.nock; }); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; setHp(hp); ui.setBlow(duel.blow - duel.dazzled); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); moment?.reset(worn); }
+function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand, worn = (Q.get('kit') || '').split(',').filter((k) => IDS.includes(k)), spent = [], sneak = false) { cutTail(); letGo(); s.next = null; loot.hide(); hints.show(null); hints.tell(null); threaten(0); s.dry = false; s.free = 0; tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map, worn, spent, { sneak }); kit.set(worn); ui.cups.forEach((c, k) => { c.children[1].material = k === duel.silver ? ui.M.steel : ui.M.nock; }); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; setHp(hp); ui.setBlow(duel.blow - duel.dazzled); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); moment?.reset(worn); }
 // The face in the corner was never his: the picture turns, the set shakes, jumps down and stands before him.
 async function comeOut() {
   const id = duel; await wait(900); if (duel !== id) return; sounds.play('static'); stage.tv.show('foe-calm'); channel = 'foe-calm'; queue++; tvJump = 1; await wait(900); if (duel !== id) return; tvJump = 1.4; stage.tv.show('foe-grin'); channel = 'foe-grin'; sounds.play('foe'); await wait(500); if (duel !== id) return;
@@ -124,7 +131,7 @@ async function hurtFoe(v, how) {
 }
 // the end of a move: is he down, what burns, and whose turn it is
 async function after() {
-  if (!duel.foe) return downFoe(); const r = duel.turn();
+  lessons.seen(s.hint); s.hint = null; if (!duel.foe) return downFoe(); const r = duel.turn();
   if (r.burnt) { await wait(120); cutTail(); lives(); flare = 1; sounds.play('burn'); foe.show('hit'); foe.dx = SCENES[stage.now].foe.hit; stage.flakes.loose(body(), 8); ui.pop(flip(STAR[0]), STAR[1], r.burnt, 0.8); show(['foe-burnt', 800], ['me']); trail(() => wait(460), calm); await wait(FREE.burn); if (!duel.foe) return downFoe(); }
   ui.setBlow(r.blow ? 0 : duel.blow, duel.blow === 1); sounds.play('flip'); blowJump = 1; if (r.blow) { await tail?.done; await strike(r.blow); }
 }
@@ -165,12 +172,11 @@ async function cool() {
   let enough = false; setTimeout(() => addEventListener('pointerdown', () => { enough = true; }, { once: true }), 350); for (let k = 0; k < 40 && !enough; k++) await wait(83);      // a tap cuts it short
   grow.on = false; ranks.stop();
 }
-// His blow. He grins; he draws back and a word takes the place of his name: from now on a tap ducks under it. Only one tap is heard.
-// (25 ms over: the waits of a page run a little long, and a duck on the very first moment of the word was lost by 5 to 10, 2026-12-20)
+// His blow. He grins; he draws back and a word takes the place of his name: from now on a tap ducks under it (rules.js, makeDuck: how long, and what a tap too early does).
 async function strike(v) {
-  const f = SCENES[stage.now]; s.ducked = false; s.duckTo = 0; s.guard = true; show(['foe-grin']); await wait(300);
-  shouting++; SAY.smash.hide(); SAY.miss.hide(); title.root.visible = false; SAY.tell.start(); sounds.play('duck'); for (const [k, x, y, a] of [[0.94, 8, -2, 3], f.foe.lunge]) { foe.sx = foe.sy = k; foe.dx = x; foe.dy = y; lean = a; await wait(DUCK.early / 2); }
-  const safe = performance.now() < s.duckTo + 25; s.guard = false; if (safe) SAY.tell.hide(); else { SAY.tell.stop(); setTimeout(() => { if (!melting && !SAY.smash.on) { title.root.visible = true; shove('home'); } }, 330); } if (safe) s.duckTo = performance.now() + 420; sounds.play('blow', stage.now);
+  const f = SCENES[stage.now], d = s.duck = makeDuck(map); s.duckTo = 0; s.guard = true; show(['foe-grin']); await wait(300);
+  shouting++; SAY.smash.hide(); SAY.miss.hide(); title.root.visible = false; SAY.tell.start(); d.say(); if (SHOWN && !lessons.known('duck')) hints.show('duck'); sounds.play('duck'); for (const [k, x, y, a] of [[0.94, 8, -2, 3], f.foe.lunge]) { foe.sx = foe.sy = k; foe.dx = x; foe.dy = y; lean = a; await wait(d.ms / 2); }
+  const { safe } = d; s.guard = false; if (hints.now === 'duck') hints.show(null); if (safe) lessons.done('duck'); if (safe) SAY.tell.hide(); else { SAY.tell.stop(); setTimeout(() => { if (!melting && !SAY.smash.on) { title.root.visible = true; shove('home'); } }, 330); } if (safe) s.duckTo = performance.now() + 420; sounds.play('blow', stage.now);
   if (stage.boss) {      // it comes at him whole, and everything is snow for a moment; then another channel
     for (const k of [1.62, 1.4, 1.5]) { foe.sx = foe.sy = k; foe.dx = -78 * FAR.foe + SET.left / 1.4; foe.dy = 62 * FAR.foe; crt.snow.value = k === 1.62 ? 0.8 : 0.35; if (k === 1.62) { kick = 1.4; tvJump = 1.2; sounds.play('static'); if (!safe) impact(70); } await wait(k === 1.5 ? (safe ? 150 : 230) : 70); }
     crt.snow.value = 0; stage.channel(stage.tune + 1); foe.sx = foe.sy = 1; foe.dx = foe.dy = lean = 0;
@@ -194,8 +200,8 @@ async function hatOff(lost, t) {       // up off his head, over, and back on it:
 // `hand`: it is done with the thing in his hand
 async function act(f, hand) { if (closed()) return; if (s.busy) { s.next = { f, hand }; return; } cutTail(); s.busy = true; idle = 0; moment?.close(); try { await f(); } finally { s.busy = false; } if (s.next) { const n = s.next; s.next = null; act(n.f, n.hand); } }
 const shoot = (how = 'sure') => act(async () => {
-  press = 1; const r = duel.shoot(how); if (r) { how = r.how; if (r.lucky) flash(by(duel.worn, 'last')); for (const k of ['hip', 'silver', 'row', 'snap', 'scare']) if (r[k]) flash(by(duel.worn, k)); if (r.stuck) { flash(by(duel.worn, 'stick')); ui.setBlow(duel.blow, duel.blow === 1); blowJump = 1; } } if (!r) { sounds.play('dry'); show(['me-scared', 500], ['me']); await wait(FREE.dry); return; }       // a dry click: turn the drum
-  angleTo -= 60; hero.show('recoil'); kick = 0.6; sounds.play('shot'); show(['me-fire']); setTimeout(() => { if (hero.now === 'recoil') ready(); }, 330);
+  press = 1; const r = duel.shoot(how); if (r) { how = r.how; if (r.lucky) flash(by(duel.worn, 'last')); for (const k of ['hip', 'silver', 'row', 'snap', 'scare']) if (r[k]) flash(by(duel.worn, k)); if (r.stuck) { flash(by(duel.worn, 'stick')); ui.setBlow(duel.blow, duel.blow === 1); blowJump = 1; } } if (!r) { s.dry = true; sounds.play('dry'); show(['me-scared', 500], ['me']); await wait(FREE.dry); return; }       // a dry click: turn the drum
+  lessons.done('shoot'); if (how === 'crit') lessons.done('glint'); angleTo -= 60; hero.show('recoil'); kick = 0.6; sounds.play('shot'); show(['me-fire']); setTimeout(() => { if (hero.now === 'recoil') ready(); }, 330);
   const to = FACE(); if (how === 'graze') to[0] += 22; await fly({ dart: stage.dart(), from: [MUZZLE[0] + SET.step[0] * grown.x, MUZZLE[1] + SET.step[1] * grown.x], to, ms: 150, small: 0.42 * FAR.foe / FAR.him, turn: Math.atan2(MUZZLE[1] - to[1], to[0] - MUZZLE[0]), stay: how === 'graze' ? 0 : 420 }); sounds.play('stuck'); if (stage.boss) { tvJump = 1; ui.stick(); } await hurtFoe(r.hurt, how); await after();
 });
 // the boomerang: what he threw flies back and lies in his hand again, before the next one
@@ -206,7 +212,7 @@ const throwThing = (vx, vy) => act(async () => {
   if (!bag.size) return; const from = [AT.stone[0] + back[0], AT.stone[1] + back[1]], thing = bag.take(); back = [0, 0]; hero.show('throw'); sounds.play('throw'); show(['me-fire']); setTimeout(() => { if (hero.now === 'throw') ready(); }, 360);
   const speed = Math.hypot(vx, vy), reach = Math.min(1, speed / 0.9), short = reach < 0.45, [fx, cy] = CHEST(), cx = flip(fx), y = from[1] + (cy - from[1]) * (short ? 0.45 : 1), x = from[0] + vx / -vy * (from[1] - y), good = !short && Math.abs(x - cx) < WIDE;
   await fly({ thing, big: thing.g.scale.x, from, to: good ? [x, y] : [x, y - (short ? -40 : 90)], ms: 300, small: 0.34 * FAR.foe, spin: -7 * Math.sign(vx || 1), arc: 40 }); bag.drop(thing);
-  if (good) { const r = duel.toss(thing.kind, speed > 1.6); sounds.play('land', thing.kind); if (thing.kind === 'stone' && duel.rules.stone) flash(by(duel.worn, 'stone')); if (r.lit) flash(by(duel.worn, 'light')); if (r.twice && duel.rules.hates > 2) flash(by(duel.worn, 'hates')); if (r.ground) { flash(by(duel.worn, 'grind')); sounds.play('load'); press = 0.5; } const hit = hurtFoe(r.hurt, r.twice ? 'crit' : thing.kind === 'stone' ? 'hit' : 'own'); if (duel.foe) LANDS[thing.kind](r); await Promise.all([hit, wait(FREE.land)]); if (r.back) await comesBack(thing, [x, y]); if (r.free && duel.foe) return refill(); } else { s.misses++; sounds.play('miss'); show(['foe-grin', 900], ['me']); await wait(FREE.missed); if (duel.missed().back) await comesBack(thing, [x, y - (short ? -40 : 90)]); }
+  if (good) { lessons.done('throw'); const r = duel.toss(thing.kind, speed > 1.6); sounds.play('land', thing.kind); if (thing.kind === 'stone' && duel.rules.stone) flash(by(duel.worn, 'stone')); if (r.lit) flash(by(duel.worn, 'light')); if (r.twice && duel.rules.hates > 2) flash(by(duel.worn, 'hates')); if (r.ground) { flash(by(duel.worn, 'grind')); sounds.play('load'); press = 0.5; } const hit = hurtFoe(r.hurt, r.twice ? 'crit' : thing.kind === 'stone' ? 'hit' : 'own'); if (duel.foe) LANDS[thing.kind](r); await Promise.all([hit, wait(FREE.land)]); if (r.back) await comesBack(thing, [x, y]); if (r.free && duel.foe) return refill(); } else { s.misses++; sounds.play('miss'); show(['foe-grin', 900], ['me']); await wait(FREE.missed); if (duel.missed().back) await comesBack(thing, [x, y - (short ? -40 : 90)]); }
   await after(); refill();
 }, true);
 const refill = () => { if (!bag.size && !HOST) setTimeout(() => { if (!bag.size) bag.fill(deal(POCKETS, Math.random).hand); }, 500); };      // only when nobody sent him: the page by itself never runs dry
@@ -214,7 +220,7 @@ const refill = () => { if (!bag.size && !HOST) setTimeout(() => { if (!bag.size)
 const LIPS = withHero([128, 366]);
 const refused = () => { refuse = 1; sounds.play('dry'); };
 const drink = () => act(async () => {
-  const r = duel.use(bag.kinds()[0]); if (!r) return refused(); if (r.hot) flash(by(duel.worn, 'coffee')); const thing = bag.take(), to = [flip(LIPS[0] + SET.step[0] * grown.x), LIPS[1] + SET.step[1] * grown.x]; back = [0, 0]; sounds.play('grab');
+  const r = duel.use(bag.kinds()[0]); if (!r) return refused(); lessons.done('drink'); if (r.hot) flash(by(duel.worn, 'coffee')); const thing = bag.take(), to = [flip(LIPS[0] + SET.step[0] * grown.x), LIPS[1] + SET.step[1] * grown.x]; back = [0, 0]; sounds.play('grab');
   await fly({ thing, big: thing.g.scale.x, from: [thing.x, thing.y], to, ms: 220, small: 0.5 * FAR.him, spin: HANDED ? -1.7 : 1.7, tumble: 0, arc: 60 }); show(['me-drink', 1200], ['me']); sounds.play(r.kind === 'coffee' ? 'sip' : 'drink'); for (let k = 0; k < 3; k++) { thing.g.position.y += k % 2 ? -5 : 5; await wait(80); } bag.drop(thing); ready();
   setHp(duel.hp); hpJump = 0.7; sounds.play('flip'); if (r.ground) { flash(by(duel.worn, 'grind')); sounds.play('load'); press = 0.5; } say(`heal${r.heal}`, 800); await wait(FREE.drunk); if (!r.free) await after(); refill();
 }, true);
@@ -223,7 +229,7 @@ const drink = () => act(async () => {
 const button = (label, x, y, r) => { const b = document.createElement('button'); b.setAttribute('aria-label', label); Object.assign(b.style, { left: x - r + 'px', top: y - r + 'px', width: r * 2 + 'px', height: r * 2 + 'px' }); phone.append(b); return b; };
 const drumB = button(AIMS ? 'Fire: tap, or hold and let go when the beads meet the ring. Turn to reload' : `Fire: tap. A tap ${SAYS} is a critical shot. Turn to reload`, AT.drum[0], AT.drum[1], DR), handB = button('', AT.stone[0], AT.stone[1], SR);
 // the television opens Settings on the map's page, while the fight waits (walk.js)
-const settings = () => act(async () => { if (HOST) HOST.postMessage({ fight: 'settings' }, location.origin); }), choose = (k) => { if (closed() || hold || !bag.choose(k)) return; if (s.next?.hand) s.next = null; sounds.play('grab'); };      // what he had in mind for the other thing is forgotten
+const settings = () => act(async () => { if (HOST) HOST.postMessage({ fight: 'settings' }, location.origin); }), choose = (k) => { if (closed() || hold || !bag.choose(k)) return; lessons.done('swap'); if (s.next?.hand) s.next = null; sounds.play('grab'); };      // what he had in mind for the other thing is forgotten
 const tvB = button('Settings', AT.tv[0] + AT.tv[2] / 2, AT.tv[1] + AT.tv[3] / 2, AT.tv[3] / 2); tvB.hidden = !HOST; tvB.onclick = (e) => { if (!e.detail) settings(); };      // the buttons are for a keyboard and a screen reader; a finger is found by `meant`
 const nextB = Array.from({ length: WAITING }, (_, k) => { const b = button('', ...bag.slot(k + 1).slice(0, 2), 27); b.onclick = (e) => { if (!e.detail) choose(k + 1); }; return b; });
 // Which thing a finger means: the one it lies on, the front one first; else the nearest within SLACK points of its edge. A small thing counts as 44 points wide (2026-12-20: «Нужно лучше определять
@@ -243,7 +249,7 @@ let told = '';
 function label() { const kinds = bag.kinds(); if (told === `${kinds}`) return; told = `${kinds}`; handB.setAttribute('aria-label', kinds.length ? `${kinds[0]}. Swipe up to throw${THINGS[kinds[0]].drink ? ', tap to drink' : ''}` : 'Nothing to throw'); nextB.forEach((b, k) => { b.style.display = kinds[k + 1] ? '' : 'none'; b.setAttribute('aria-label', `Take the ${kinds[k + 1]} in hand`); }); }
 const point = (e) => { const b = phone.getBoundingClientRect(), k = W / b.width; return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; }, turnOf = ([x, y]) => (Math.hypot(x - AT.drum[0], y - AT.drum[1]) < SLIP ? null : Math.atan2(y - AT.drum[1], x - AT.drum[0]) * 180 / Math.PI);
 let back = [0, 0], refuse = 0; const view = { x: 0, to: 0 }, aside = { x: 0, to: 0 }, away = { x: 0, to: 0 };      // `aside`: the sleuth steps out of the picture's way; `away`: so does what the thumb holds
-const duck = () => { if (!s.guard || s.ducked) return; s.ducked = true; s.duckTo = performance.now() + DUCK.early; };
+const duck = () => { if (!s.guard) return; const now = performance.now(); s.duckTo = Math.max(s.duckTo, now + (s.duck.tap(now) ? s.duck.ms : 130)); };      // one that is not heard only makes him flinch
 // while he strikes, the whole screen is one button; else a press is answered at once, by the thing that is meant
 phone.addEventListener('pointerdown', (e) => {
   if (s.guard) { e.stopPropagation(); duck(); return; } const own = e.target.closest('button'); if (hold || closed() || (own && ![drumB, handB, tvB, ...nextB].includes(own))) return;
@@ -265,12 +271,14 @@ addEventListener('pointermove', (e) => {
     if (!s.busy) pay(h); while (Math.abs(h.sum) >= 60) { h.sum -= Math.sign(h.sum) * 60; if (s.busy) { if (h.owed < duel.most && duel.full.filter((f) => !f).length > h.owed) { h.owed++; press = 0.5; sounds.play('load'); } } else if (loadOne()) { h.loaded++; sounds.play('load'); } }
   }
 });
+// let go, the drum clicks on to the first dart of its row (rules.js, settle)
+const settle = () => { const at = Math.round(-angleTo / 60), off = ((duel.settle(at) - at) % CHAMBERS + CHAMBERS) % CHAMBERS; angleTo -= (off > CHAMBERS / 2 ? off - CHAMBERS : off) * 60; };
 addEventListener('pointerup', (e) => {
   if (!hold || e.pointerId !== hold.id) return; const h = hold; hold = null; const ms = performance.now() - h.t;
   if (h.kind === 'look') { view.to = 0; const p = point(e); if (h.set && ms < 500 && Math.hypot(p[0] - h.p[0], p[1] - h.p[1]) < SLIP) { tvJump = 1; settings(); } }
   if (h.kind === 'drum') {
     angleTo = Math.round(angleTo / 60) * 60; if (!h.turning) { const how = moment ? (h.crit ? 'crit' : 'sure') : s.busy ? 'sure' : aimed(ms, duel.worn); if (!moment && how === 'crit' && aimed(ms) !== 'crit' && !duel.rules.hip) flash(by(duel.worn, 'sharp')); shoot(how); return; }
-    duel.top = ((Math.round(-angleTo / 60) % CHAMBERS) + CHAMBERS) % CHAMBERS; if (['aim', 'empty'].includes(hero.now)) ready(); if (!s.busy) pay(h); if (h.loaded || h.owed) act(async () => { pay(h); ready(); if (h.loaded) await after(); });
+    if (!s.busy) pay(h); settle(); if (['aim', 'empty'].includes(hero.now)) ready(); if (h.loaded || h.owed) act(async () => { pay(h); settle(); ready(); if (h.loaded) { s.dry = false; lessons.done('reload'); await after(); } });
   }
   if (h.kind === 'stone') {      // flung up it flies; a tap on what can be drunk drinks it; let go anywhere else it rolls back
     const end = h.trail.at(-1)[0], still = e.timeStamp - end > 90, [t0, x0, y0] = still ? h.trail.at(-1) : h.trail.find((q) => end - q[0] < 120), took = Math.max(8, end - t0), vx = (h.at[0] - x0) / took, vy = (h.at[1] - y0) / took; back = [h.at[0] - h.p[0], h.at[1] - h.p[1]];
@@ -282,6 +290,15 @@ drumB.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' 
 handB.addEventListener('keydown', (e) => { if (!bag.size || s.busy) return; if (e.key === 'Enter') throwThing(0.05, -1.3); if (e.key === 'd') drink(); });
 
 // ---------- the frame: fingers and planes move every frame, drawings and clay eight to twelve times a second ----------
+// Which hint is there now: none while anything moves, and a moment after; the one of the throw stays while he carries the thing. The one of the glint waits for it and says «now» by its arrow.
+const REST = 0.3;      // s
+function teach(dt, now, beat) {
+  const kinds = bag.kinds(), kind = kinds[0], there = away.x < 0.05 && !closed(), free = there && !s.busy, hated = kind === duel.hates, thirst = duel.hp < FULL && !s.busy && (!hated || duel.hp <= FULL / 2); s.free = free ? s.free + dt : 0;
+  const k = kinds.indexOf(duel.hates, 1), at = k > 0 ? bag.where(k) : null, drink = THINGS[kind]?.drink || 0; let want = s.guard && hints.now === 'duck' ? 'duck' : null;
+  if (SHOWN && free) want = hold?.kind === 'drum' ? (hold.turning ? null : hints.now) : hold?.kind === 'stone' ? (hints.now === 'throw' ? 'throw' : null) : s.free > REST ? lessons.next({ dart: duel.full[duel.top], dry: s.dry, kind, drink: !!drink, thirst: duel.hp <= FULL - drink, bane: !!at, glint: !!moment && !duel.rules.hip }) : null;
+  hints.show(want); if (want) s.hint = want; const sip = thirst && !!drink, taught = SHOWN && !lessons.known('drink'); hints.tell(SHOWN && there && hold?.kind !== 'stone' && (!sip || taught) ? kind : null, hated, sip); threaten(SHOWN && free && duel.blow === 1 ? duel.next : 0); threat?.frame(dt, beat, 0);
+  return { ...hints.frame(dt, !!moment?.on), thirst: thirst && !(sip && taught), halt: hints.now === 'swap' ? k : 0 };
+}
 let last = performance.now(), time = 0, awake = !HOST, low = 0, flow = 0, shine = -1, nextShine = moment ? Infinity : 2, beatWas = -1; const ease = (v, dt, k) => v * Math.exp(-dt * k), tvX0 = ui.tv.position.x, tvY = ui.tv.position.y;
 function frame(now) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; time += dt; glass.tick(dt); const beat = Math.floor(time * 10), tw = beat / 10, fresh = beat !== beatWas; beatWas = beat;
@@ -306,7 +323,7 @@ function frame(now) {
   if (!calmMotion) { nextShine -= dt; if (nextShine < 0 && shine < 0 && hero.now !== 'down') { shine = 0; nextShine = 4 + Math.random() * 4; sounds.play('glint'); } if (shine >= 0) { shine += dt / 0.75; if (shine > 1) shine = -1; } if (fresh || shine < 0) stage.shine(shine); }
   stage.fire.frame(dt, beat, foe, duel.burn > 0 && !melting, flare);
   // the clay: what is touched is squashed, the set jumps on its feet when the channel turns
-  const alive = calmMotion ? 0 : tw; angle += (angleTo - angle) * (1 - Math.exp(-dt * 22)); ui.turn.rotation.z = -angle * Math.PI / 180; ui.drum.scale.set(1 + press * 0.05, 1 + press * 0.05, 1 - press * 0.5); ui.drum.position.z = -press * 60; duel.full.forEach((f, k) => { ui.cups[k].visible = f; });
+  const alive = calmMotion ? 0 : tw, shown = teach(dt, now, beat), deep = Math.max(press, shown.press); angle += (angleTo - angle) * (1 - Math.exp(-dt * 22)); ui.turn.rotation.z = -(angle + shown.spin) * Math.PI / 180; ui.drum.scale.set(1 + deep * 0.05, 1 + deep * 0.05, 1 - deep * 0.5); ui.drum.position.z = -deep * 60; duel.full.forEach((f, k) => { ui.cups[k].visible = f; });
   ui.tv.rotation.set(0.05 + Math.sin(alive * 1.1) * 0.015, 0.16 + Math.sin(alive * 0.8) * 0.03 + tvJump * 0.1, -tvJump * 0.07 * Math.sin(now / 45) + tvSpring.turn); ui.tv.scale.set(1 + tvJump * 0.05, 1 - tvJump * 0.07, 1); ui.feelers.forEach((f, k) => { f.rotation.z = tvJump * 0.35 * Math.sin(now / 30 + k * 2) + Math.sin(alive * 1.7 + k) * 0.04; }); ui.knob.rotation.z += (knobTo - ui.knob.rotation.z) * (1 - Math.exp(-dt * 18));
   // the last fight: the set is the foe. It goes where a foe's board would: his steps, his size, his lean
   if (stage.boss) {
@@ -322,7 +339,7 @@ function frame(now) {
   // the thing in the hand: under the finger, or rolling back to its place
   if (hold?.kind === 'stone') back = [hold.at[0] - hold.p[0], hold.at[1] - hold.p[1]]; else { const k = Math.exp(-dt * 14); back = [back[0] * k, back[1] * k]; }
   if (bag.orbit) nextB.forEach((b, k) => { const p = bag.where(k + 1), on = !!p; b.style.display = on ? '' : 'none'; if (on) Object.assign(b.style, { left: p[0] - 27 + 'px', top: p[1] - 27 + 'px' }); });      // on the ring the buttons go with their things
-  kit.g.visible = !melting && !fallen.on && !loot.on; kit.frame(dt); label(); bag.frame(dt, [back[0] + Math.sin(now / 22) * refuse * 7, back[1]], hold?.kind === 'stone', away.x, calmMotion ? 0 : tw, duel.hp < FULL && !s.busy); loot.frame(dt, beat); cry.frame(dt, beat, calmMotion ? 0 : 2.6); title?.frame(dt, beat, 0); hitIn.frame(dt, beat, calmMotion || duel.blow > 1 ? 0 : 1); for (const k in SAY) SAY[k].frame(dt, beat, calmMotion ? 0 : 1.2); ranks.frame(dt, beat, calmMotion ? 0 : 1.2); fallen.frame(dt, beat); stage.flakes.frame(dt);
+  kit.g.visible = !melting && !fallen.on && !loot.on; kit.frame(dt); label(); bag.frame(dt, [back[0] + Math.sin(now / 22) * refuse * 7, back[1] - shown.lift], hold?.kind === 'stone', away.x, calmMotion ? 0 : tw, shown.thirst, duel.hates, shown.halt); loot.frame(dt, beat); cry.frame(dt, beat, calmMotion ? 0 : 2.6); title?.frame(dt, beat, 0); hitIn.frame(dt, beat, calmMotion || duel.blow > 1 ? 0 : 1); for (const k in SAY) SAY[k].frame(dt, beat, calmMotion ? 0 : 1.2); ranks.frame(dt, beat, calmMotion ? 0 : 1.2); fallen.frame(dt, beat); stage.flakes.frame(dt);
   for (const f of [...flights]) {
     f.t = Math.min(1, f.t + dt * 1000 / f.ms); const k = f.t, x = f.from[0] + (f.to[0] - f.from[0]) * k, y = f.from[1] + (f.to[1] - f.from[1]) * k - Math.sin(k * Math.PI) * (f.arc || 0), z = 1 + (f.small - 1) * k;
     if (f.dart) { f.dart.position.set(x, -y, 0); f.dart.scale.setScalar(z); f.dart.rotation.z = f.turn; } else { const { g, turn } = f.thing; g.position.set(x, -y, 0); g.scale.setScalar(z * f.big); turn.rotation.z = 0.1 + f.spin * k; turn.rotation.x = -k * (f.tumble ?? 5); }
@@ -349,5 +366,5 @@ if (HOST) addEventListener('message', async (e) => {
 if (!HOST && !stage.boss) shutter();      // a fight opened by its own address (?kit=camera)
 if (Q.has('end')) (async () => { for (;;) { await fallen.show(sounds.play); fallen.hide(); } })();      // ?end: the end of a run by itself
 requestAnimationFrame(frame); HOST?.postMessage({ fight: 'ready' }, location.origin);
-window.fight = { sign: moment, kit, drink, loot, shove, enterMap: (n) => { map = n; }, grown, enter, SCENES, SAY, ranks, fallen, downMe, AT, lean: (v) => { lean = v; }, s, get duel() { return duel; }, shoot, throwThing, duck, cool, bag, hero, foe, stage, ui, set, look, show, tv: () => channel, fx: () => look.f };
+window.fight = { hints, lessons, sign: moment, kit, drink, loot, shove, enterMap: (n) => { map = n; }, grown, enter, SCENES, SAY, ranks, fallen, downMe, AT, lean: (v) => { lean = v; }, s, get duel() { return duel; }, shoot, throwThing, duck, cool, bag, hero, foe, stage, ui, set, look, show, tv: () => channel, fx: () => look.f };
 window.sketchReady = true; arrived(); window.clipStep = () => {};
