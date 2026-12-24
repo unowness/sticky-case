@@ -94,7 +94,7 @@ const GAMMAS = {
 };
 for (const g of Object.values(GAMMAS)) for (const n in g.places) g.places[n] = place(g.places[n]);
 // what the address asks for, or what was chosen in Settings; LOOKS: the four of them in the order they lie there, and what is typed under each
-export const LOOKS = [['peach', 'Twilight'], ['deco', 'Noir'], ['night', 'Spooky'], ['hell', 'Cursed']], GAMMA_NAME = [params.get('gamma'), chosen('gamma'), 'night'].find((n) => GAMMAS[n]), GAMMA = GAMMAS[GAMMA_NAME];
+export const LOOKS = [['peach', 'Twilight'], ['deco', 'Noir'], ['night', 'Spooky'], ['hell', 'Cursed']], GAMMA_NAME = [params.get('gamma'), chosen('gamma'), 'deco'].find((n) => GAMMAS[n]), GAMMA = GAMMAS[GAMMA_NAME];
 
 const WHERE = { night: 'garden', gate: 'gate', alley: 'clocks', teal: 'hollow' };
 // palettes.js as this gamma has it

@@ -62,7 +62,7 @@ function wanderEnemies(state, world, dt, T) {
     // past its leash. Caught means a fight with its whole party.
     const kind = E.kinds[e.kind], toHero = Math.hypot(hero.x - e.x, hero.z - e.z), fromHome = Math.hypot(e.x - e.home.x, e.z - e.home.z);
     if (e.tired && fromHome < E.leash * 0.5) e.tired = false;      // he gave up: he goes half of the way home before he looks round again, else he would tremble at the end of his leash
-    if (kind.aggressive && !e.chasing && !e.tired && toHero < E.aggroRadius && fromHome < E.leash && !(E.blind && (hero.x - e.x) * Math.sin(e.facing) + (hero.z - e.z) * Math.cos(e.facing) < 0)) { e.chasing = true; state.events.push({ type: 'chase', id: e.id }); }
+    if (kind.aggressive && !e.chasing && !e.tired && toHero < E.aggroRadius && fromHome < E.leash && !(E.blind && (hero.x - e.x) * Math.sin(e.facing) + (hero.z - e.z) * Math.cos(e.facing) < 0)) { e.chasing = true; e.way = null; e.hurry = 0; state.events.push({ type: 'chase', id: e.id }); }
     if (e.chasing) {
       if (fromHome > E.leash) { e.chasing = false; e.tired = true; e.to = { x: e.home.x, z: e.home.z }; continue; }
       if (toHero < E.catchRadius) { startBattle(state, e.camp, T); return; }
@@ -87,9 +87,9 @@ function wanderEnemies(state, world, dt, T) {
       else e.wait = 0.3;
       continue;
     }
-    const dx = e.to.x - e.x, dz = e.to.z - e.z, dist = Math.hypot(dx, dz), stepLen = T.enemies.wanderSpeed * dt;
+    const dx = e.to.x - e.x, dz = e.to.z - e.z, dist = Math.hypot(dx, dz), stepLen = (e.hurry || T.enemies.wanderSpeed) * dt;      // `hurry`, `way`: sent to a post (sketches/cel-walk/carry.js), at a run and by the corners of a way
     e.facing = Math.atan2(dx, dz);
-    if (dist <= stepLen) { e.x = e.to.x; e.z = e.to.z; e.to = null; e.wait = r.range(1, 3.5); }
+    if (dist <= stepLen) { e.x = e.to.x; e.z = e.to.z; e.to = e.way?.shift() || null; if (!e.to) { e.hurry = 0; e.wait = r.range(1, 3.5); } }
     else { e.x += (dx / dist) * stepLen; e.z += (dz / dist) * stepLen; }
   }
 }

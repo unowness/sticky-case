@@ -1,4 +1,4 @@
-// The way out of a map in «carry it out» (carry.js), as it is seen; a draft behind `?carry=1`, the owner has not seen it.
+// The way out of a map in «carry it out» (carry.js), as it is seen.
 // One sign for one goal, in the world and at the edge of the screen, as the crystals have it already (the library's family «Знаки на мире»: the hexagon of Deus Ex, the diamond of
 // Zero Company): a door of clay stands alone in the grass where he came in, and the same door rides the drop at the edge (signs.js). It is shut until he has a picture in his hands;
 // then it stands ajar, the light of the room behind it lies on the grass in the crystals' two hard rings (land.js, `gems`), and it can be pressed.

@@ -17,10 +17,17 @@ export const shortest = (world, speed) => tour(world).d / speed;
 // what is on the nine pictures (cut_evidence.py); each plays with a famous scene: a shower, a hole in a door, a bicycle before the moon, a game of chess with
 // Death, the unmasking of a ghost, a shadow on the stairs, birds behind a bench, a twist contest, and the sofa of those who watch
 export const HEADLINES = { garden: ['Spring Shower', 'Hedge Row', 'Home Video'], gate: ['Stale Mate', 'Cover Story', 'Night Shift'], hollow: ['Bird Watch', 'Twist Ending', 'Prime Time'] };
+// Which of the nine lands a new run begins with. `seen`: those the last runs began with, the latest last. All nine come before one comes twice, and never one twice in a row
+// (until 2026-12-24 every launch of the game began with the first: the same map and the same three trinkets). `rnd`: a number from 0 to 1.
+export function nextStart(seen, rnd) {
+  const fresh = SEEDS.filter((s) => !seen.includes(s)), from = fresh.length ? fresh : SEEDS.filter((s) => s !== seen.at(-1)), seed = from[Math.floor(rnd() * from.length)];
+  return { seed, seen: fresh.length ? [...seen, seed] : [seed] };
+}
 export const clockFace = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
-export function makeRun(seed) {
-  const at = Math.max(0, SEEDS.indexOf(seed)), r = { seed, n: 0, spent: 0, left: 0, entry: 0, going: false, shots: MAPS.map(() => Array(SHOTS).fill(false)) };
+// `luck`: the run's own number beside the land's, so that the same land does not always offer the same trinkets and weapons; 0 for a run asked for by its number (`?seed=`), which is always the same
+export function makeRun(seed, luck = 0) {
+  const at = Math.max(0, SEEDS.indexOf(seed)), r = { seed, luck, n: 0, spent: 0, left: 0, entry: 0, going: false, shots: MAPS.map(() => Array(SHOTS).fill(false)) };
   return Object.assign(r, {
     seedOf: (n) => (SEEDS.includes(seed) ? SEEDS[(at + n) % SEEDS.length] : seed + n), base: () => MAPS[r.n % MAPS.length],
     // a map begins: what was left of the last one is carried over
