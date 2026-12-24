@@ -1,6 +1,6 @@
 // The way out of a map (carry.js), as it is seen.
 // One sign for one goal, in the world and at the edge of the screen, as the crystals have it already (the library's family «Знаки на мире»: the hexagon of Deus Ex, the diamond of
-// Zero Company): a door of clay stands alone in the grass where he came in, and the same door rides the drop at the edge (signs.js). It is shut until he has all three pictures in his hands;
+// Zero Company): a door of clay stands alone in the grass where he came in, and the same door stands behind the pointer at the edge (pointers.js). It is shut until he has all three pictures in his hands;
 // then it stands ajar, the light of the room behind it lies on the grass in the crystals' two hard rings (land.js, `gems`), and it can be pressed.
 // What he holds is told where it lies already, in the three slots (the family «Угловой блок состояния»: Pragmata): a picture not yet carried out sways there (walk.js).
 import * as THREE from '../../vendor/three/three.module.js';
@@ -9,7 +9,7 @@ import { makeCaption } from '../clay-battle/caption.js';
 import { doorPlace } from './carry.js';
 
 const HIGH = 66, TALL = 2.7;      // the door in points of clay; so tall in the grass, m
-export const LIGHT = '#f0ead2';      // the room behind the door, and its drop at the edge: the paper's white, which no place has for its own
+export const LIGHT = '#f0ead2';      // the room behind the door, and its pointer at the edge: the paper's white, which no place has for its own
 // What is typed under the pictures he holds, by how many are still to be found; each a guess
 export const SAYS = { left: { 2: ['Two more,', 'then the door'], 1: ['One more,', 'then the door'], 0: ['All three.', 'Out by the door'] } };
 
@@ -22,7 +22,7 @@ export function makeDoor(inks, glow) {
   g.add(leaf); g.userData.leaf = leaf; return g;
 }
 
-// `inks`: the clay as it lies in the grass; `small`: as it lies in the hand, for the drop at the edge; `over`: where what is typed is drawn (crt.js, the clean layer)
+// `inks`: the clay as it lies in the grass; `small`: as it lies in the hand, for the pointer at the edge; `over`: where what is typed is drawn (crt.js, the clean layer)
 export function makeGate({ scene, over, inks, small, calm }) {
   const lit = () => new THREE.MeshBasicMaterial({ color: LIGHT, transparent: true }), glow = lit(), door = makeDoor(inks, glow), at = { gate: true, x: 0, z: 0 }; door.visible = false; scene.add(door);
   let open = 0, note = null, icon = null;
@@ -30,8 +30,8 @@ export function makeGate({ scene, over, inks, small, calm }) {
     at, door, tall: TALL, get note() { return note; },
     // a new map: where it stands is a rule (carry.js)
     lay(world, camps) { Object.assign(at, doorPlace(world, camps)); door.position.set(at.x, 0, at.z); door.visible = true; open = 0; },
-    // for signs.js: the same door, small, on a drop of its own colour; `wanted()`: whether he may leave now; `go()`: a press on the drop is a press on the door
-    sign(wanted, go) { if (!icon) { icon = makeDoor(small, lit()); icon.scale.setScalar(0.4); icon.position.y = -HIGH * 0.2; icon.userData.leaf.rotation.y = -0.9; } return { c: at, icon, colour: LIGHT, lit: wanted, act: go, says: 'The way out: go to the door' }; },      // made once: every map asks for it anew
+    // for signs.js: the same door, small, behind a pointer of its own colour; `wanted()`: whether he may leave now; `go()`: a press on it is a press on the door
+    sign(wanted, go) { if (!icon) { icon = makeDoor(small, lit()); icon.scale.setScalar(0.5); icon.position.y = -HIGH * 0.25; icon.userData.leaf.rotation.y = -0.9; } return { c: at, icon, colour: LIGHT, lit: wanted, act: go, says: 'The way out: go to the door' }; },      // made once: every map asks for it anew
     // `open`: may he leave; `give`: how far a finger has pressed it in; `gem`: the ring of light on the ground that is the door's (land.js)
     frame(dt, { open: may, yaw, time, give, gem }) {
       open += ((may ? 1 : 0) - open) * (calm ? 1 : 1 - Math.exp(-dt * 7)); door.rotation.y = yaw; door.userData.leaf.rotation.y = -open * 1.1; glow.opacity = open; door.scale.setScalar(TALL / HIGH * (1 - 0.1 * give));

@@ -8,14 +8,17 @@
 // How the game calls it.
 //   the map (walk.js):      music = window.music = makeMusic(Q.get('music')), sounds = makeSounds(muted, music)      it takes the sounds' own audio clock, their waking and their sleep, and hears every name they play
 //                           music?.now({ scene: mode, found, map: run.n, place, left: run.left, foe })               every frame, or a few times a second. Of the scenes it knows 'menu', 'gallery', 'walk', 'photo', 'fight', 'album' and passes over the rest;
-//                                                                                                                    `foe` is the id of a theme in FIGHTS; not told, or not known, it is the television's
-//   the fight (battle.js):  space = makeSpace(HOST?.music, Q.get('music')), sounds = makeSounds(muted, space)         a page inside the map's page with an audio clock of its own: the place round its sounds is made there. Opened alone, it has the space and no music
+//                                                                                                                    `foe` is the id of a theme in FIGHTS, or 'master', who waits behind the door of the map (`behind`); not told, or not known, it is the television's
+//   the fight (battle.js):  space = makeSpace(HOST?.music, Q.get('music')), sounds = makeSounds(muted, space)         a page inside the map's page with an audio clock of its own: the place round its sounds is made there. Opened alone, it has the space and no music.
+//                                                                                                                    With every name it tells how the fight stands (`look`): a theme may turn with it (bossthemes.js, foethemes.js)
 //                           (space || voice).cry(who, seconds)                                                       so that the cry rings too
 // The rest is learned from the names: tick (the last seconds), foe, photo, cry, spin, pose (a win), fall, over (the time is out), done, and static, the television's snow. Snow cuts the music; in the middle of a fight it is another
 // channel, the theme goes on from its next section; ('static', 'crit') swallows the music for a moment and the same theme comes back where it would have been.
 // ('word', 'again'): the last screen waits for a finger for as long as he likes, and the calm section waits with him. A photograph looked at once more, with no `photo` played, leaves the music as it is.
 // guess: every number was set by theory and by measuring, not by ear.
 import { cryInto } from './voice.js';
+import { BOSS_KIT, BOSS_THEMES, bossInstruments } from './bossthemes.js';
+import { FOE_KIT, FOE_THEMES, foeInstruments } from './foethemes.js';
 
 const RATE = 32000, TAU = Math.PI * 2, AHEAD = 0.3, TURN = 80, LOUD = 1;      // samples a second in an instrument; s of score laid ahead of the clock; ms between two looks at it; the music against the sounds
 const HURRY = 15, GULP = 0.9;                                                 // the last seconds, as in run.js; s the snow of a critical hit on the set holds the music down, at the least: it comes back on a beat
@@ -215,6 +218,7 @@ const FIGHTS = {
     },
   },
 };
+Object.assign(FIGHTS, BOSS_THEMES, FOE_THEMES);      // the three big ones behind the doors: bossthemes.js; the six common ones met on the way: foethemes.js
 for (const P of [LAMP.map, ...Object.values(FIGHTS)]) for (const p of Object.values(P.parts)) { p.loud *= P.loud; p.late = P.echo; }      // each theme as a whole against the sounds
 FIGHTS.clocks = { ...FIGHTS.hollow, beat: 0.29, form: ['C', 'A', 'B'] };
 
@@ -250,7 +254,7 @@ const puff = (sec, low, high, fall, rise = 0) => { const d = new Float32Array(Ma
 const sum = (...l) => { const d = new Float32Array(Math.max(...l.map(([a]) => a.length))); for (const [a, v] of l) a.forEach((x, k) => { d[k] += x * v; }); return { d, loop: null }; };
 const metal = (sec, base, fall) => { const d = new Float32Array(Math.round(sec * RATE)); for (const r of [1, 1.342, 1.523, 1.94, 2.51, 2.87]) for (let k = 0; k < d.length; k++) d[k] += (((k * base * r / RATE) % 1) < 0.5 ? 1 : -1) / 6; let x = 0; for (let k = 0; k < d.length; k++) { const v = d[k]; d[k] = (v - x) * Math.exp(-k / RATE / fall); x += (v - x) * 0.75; } return d; };
 const body = (hz, top, peaks, tilt) => table(below(hz, top, (n, f) => (0.12 + peaks.reduce((s, [c, w, l]) => s + l * Math.exp(-(((f - c) / w) ** 2)), 0)) / n ** tilt));
-const OCT = (a, b, by = 4) => { const l = []; for (let m = a; m <= b; m += by) l.push(440 * 2 ** ((m - 69) / 12)); return l; };      // a drawing for every four half steps; a `lazy` one is drawn when its note is first wanted
+const OCT = (a, b, by = 4) => { const l = []; for (let m = a; m <= b; m += by) l.push(440 * 2 ** ((m - 69) / 12)); return l; };      // a drawing for every four half steps; a `lazy` one is drawn when its note is first wanted, one for `later` after all the others and at leisure
 
 const INSTRUMENTS = {
   haze: { at: OCT(43, 88, 1), lazy: true, draw: (hz) => chained(hz, 10 / 11, [...few(hz, [1, 0.2, 0.3, 0, 0.12], [1, 0.5, 0.3, 0.2, 0.1, 0.06], [1, 0, 0.5, 0, 0.3, 0, 0.18, 0, 0.1]), body(hz, 3600, [[600, 400, 1], [1800, 700, 0.5]], 0.9)]) },
@@ -272,7 +276,8 @@ const INSTRUMENTS = {
   steel: { draw: () => { const a = puff(0.34, 1700, 5200, 0.045, 0.03), b = modes(1130, 0.34, [[1, 0.5, 0.05], [2.76, 0.26, 0.03], [4.07, 0.1, 0.018]]).d, d = new Float32Array(a.length), late = Math.round(0.055 * RATE); for (let k = 0; k < d.length; k++) d[k] = a[k] * 1.6 + (k < late ? 0 : b[k - late]); return { d, loop: null }; } },      // a blade slides and meets something: quick, the shears; slow, the spade
   swell: { draw: () => { const a = puff(0.42, 700, 5200, 9); for (let k = 0; k < a.length; k++) { const u = k / a.length; a[k] *= u ** 3 * Math.min(1, (1 - u) * 24); } return { d: a, loop: null }; } },      // the breath drawn in while the snow lasts
 };
-const BREATH = { room: 0.2 }, TUNED = { thud: 66 }, KIT = { kick: [1, 0], snare: [0.62, 0.05], hat: [0.17, 0.3], crash: [0.3, -0.3], brush: [0.16, 0.25], conga: [0.42, -0.35], thud: [0.9, 0], snip: [0.45, 0.4, 'steel', 1.35], dig: [0.75, 0.12, 'steel', 0.6] };      // loudness, side, and where a stroke is another instrument at another speed, which and how fast; the one in TUNED goes with the bass
+{ const pens = { OCT, RATE, TAU, modes, puff, sum, rnd }; Object.assign(INSTRUMENTS, bossInstruments(pens), foeInstruments(pens)); }
+const BREATH = { room: 0.2 }, TUNED = { thud: 66 }, KIT = { kick: [1, 0], snare: [0.62, 0.05], hat: [0.17, 0.3], crash: [0.3, -0.3], brush: [0.16, 0.25], conga: [0.42, -0.35], thud: [0.9, 0], snip: [0.45, 0.4, 'steel', 1.35], dig: [0.75, 0.12, 'steel', 0.6], ...BOSS_KIT, ...FOE_KIT };      // loudness, side, and where a stroke is another instrument at another speed, which and how fast; the one in TUNED goes with the bass
 
 // ---------- drawn once for the whole page, in small portions ----------
 const drawn = {};
@@ -301,19 +306,23 @@ function makeGround(ctx, room) { const g = ctx.createGain(), send = ctx.createGa
 
 // For the fight's page, which has an audio clock of its own: the arena round its sounds and the cry; what it hears it tells the map's music.
 export const lend = (who, from) => { if (FIGHTS[from]) FIGHTS[who] ||= FIGHTS[from]; };      // a foe with no theme of his own is fought to another's (newscenes.js: one of the nine, to his home's master's); a name the music does not know is the television's
+let doors = [];
+export const behind = (ids) => { doors = ids; };      // who waits behind the door of each map (newscenes.js tells it): the map only says `foe: 'master'`
+// the fight as it is now, read on its own page: a theme may turn with it (`mood` in bossthemes.js and foethemes.js). The names are those of rules.js and of the tricks in foes.js
+const look = () => { const d = globalThis.fight?.duel; return d ? { health: d.foe / d.full0, hp: d.hp, blow: d.blow, ropes: d.ropes, awake: !!d.awake, held: d.hooked?.length || 0, drawn: d.drawn || 0 } : null; };
 export function makeSpace(host, alone) {      // `host`: the map's music, null if it has none; `alone`: the name to go by when the fight's page is open by itself
   if (host === null || !host && !named(alone)) return null; let ctx = null, room, ground;
-  return { host, wake(c) { ctx = c; room = makeRoom(ctx, ctx.destination); room.be('arena'); ground = makeGround(ctx, room); return ground.in; }, hear(what, kind) { host?.hear?.(what, kind); ground?.hear(what); },
+  return { host, wake(c) { ctx = c; room = makeRoom(ctx, ctx.destination); room.be('arena'); ground = makeGround(ctx, room); return ground.in; }, hear(what, kind) { host?.sees?.(look()); host?.hear?.(what, kind); ground?.hear(what); },
     cry(who, long) { host?.hear?.('cry', who, long); if (!ctx) return; const g = ctx.createGain(), s = ctx.createGain(); s.gain.value = CRY * RING; g.connect(ctx.destination); g.connect(s).connect(room.in); cryInto(ctx, g, who, ctx.currentTime + 0.02, long); setTimeout(() => g.disconnect(), long * 1000 + 500); } };
 }
 
 // `timer: false` and `tick()` by hand: the same code over an OfflineAudioContext. `random` for the small unevenness of a hand. `heard(note)` is told of every note.
 export function makeMusic(name, { timer = true, random = Math.random, heard = null } = {}) {
   name = named(name); if (!name) return null; const W = name === HOME ? LAMP : null;
-  const st = { scene: null, found: 0, map: 0, place: 'garden', left: 99 }; let ctx = null, on = true, clock = null, out, duck, veil, way, room, ground, strips = new Map(), echoes = {}, met = {}, theme = FIGHTS.set, queue = [], soon = [], live = new Set(), cur = null, part = 0, gone = 0, shift = 1, lastTick = -9, shy = -9;
+  const st = { scene: null, found: 0, map: 0, place: 'garden', left: 99 }; let ctx = null, on = true, clock = null, out, duck, veil, way, room, ground, strips = new Map(), echoes = {}, met = {}, theme = FIGHTS.set, queue = [], soon = [], live = new Set(), cur = null, part = 0, gone = 0, shift = 1, lastTick = -9, shy = -9, seen = null;
 
   // all the instruments, a drawing at a time, before anybody has touched the screen
-  if (W) { const want = new Set(), see = (P) => Object.values(P.parts).forEach((p) => { if (p.inst) want.add(p.inst); }); see(W.map); Object.values(FIGHTS).forEach(see); for (const [k, v] of Object.entries(KIT)) want.add(v[2] || k); want.add('swell'); const todo = [...want].filter((i) => !INSTRUMENTS[i].lazy).flatMap((i) => (INSTRUMENTS[i].at || [1]).map((hz) => [i, hz])), next = () => { const t = todo.shift(); if (!t) return; zone(...t); setTimeout(next, 4); }; if (timer) setTimeout(next, 300); else todo.forEach((t) => zone(...t)); }
+  if (W) { const want = new Set(), see = (P) => Object.values(P.parts).forEach((p) => { if (p.inst) want.add(p.inst); }); see(W.map); Object.values(FIGHTS).forEach(see); for (const [k, v] of Object.entries(KIT)) want.add(v[2] || k); want.add('swell'); const todo = [...want].filter((i) => !INSTRUMENTS[i].lazy).sort((a, b) => !!INSTRUMENTS[a].later - !!INSTRUMENTS[b].later).flatMap((i) => (INSTRUMENTS[i].at || [1]).map((hz) => [i, hz])), next = () => { const t = todo.shift(); if (!t) return; zone(...t); setTimeout(next, INSTRUMENTS[todo[0]?.[0]]?.later ? 90 : 4); }; if (timer) setTimeout(next, 300); else todo.forEach((t) => zone(...t)); }
 
   // ---------- the desk ----------
   function strip(p) {
@@ -354,11 +363,14 @@ export function makeMusic(name, { timer = true, random = Math.random, heard = nu
   const accent = (b, { beats, P }) => (b === 0 ? 1.08 : b === beats / 2 ? 1 : b % (P.pulse || 1) ? 0.86 : 0.94), hand = () => 1 + (random() - 0.5) * 0.12;
   // a piece begins: its parts, its sections in their order, and the moment its first bar falls on
   function begin(what, P, form, t, o = {}) { veil.gain.cancelScheduledValues(0); veil.gain.value = 1; cur = { what, P, form, k: 0, b: 0, t, sec: null, ...o }; load(); }
-  function load() { const c = cur, S = c.P.sections[c.form[c.k]]; c.S = S; c.beat = S.beat || c.P.beat || W.beat; c.beats = S.beats || c.P.beats || W.beats; c.chords = []; c.split = null;
+  function load() { const c = cur, S = c.P.sections[c.k < 0 ? c.P.intro : c.form[c.k]]; c.S = S; c.beat = S.beat || c.turn?.beat || c.P.beat || W.beat; c.beats = S.beats || c.P.beats || W.beats; c.chords = []; c.split = null;
     const list = S.chords.split(' '); if (list[0].includes(':')) { c.split = list.map((w) => { const i = w.lastIndexOf(':'); return [chordOf[w.slice(0, i)], +w.slice(i + 1)]; }); c.chords = Array(S.bars).fill(c.split[0][0]); } else for (const w of list) { const [n, m = 1] = w.split('*'); for (let q = 0; q < +m; q++) c.chords.push(chordOf[n]); }
     c.lines = {}; for (const [key, p] of Object.entries(c.P.parts)) if (p.play === 'line' && typeof S[key] === 'string') c.lines[key] = bars(S[key]); }
+  // a theme with moods turns with the fight, at a bar line, to the first section of its other form; turned back, it goes on with the section after the one it left
+  function turned(c) { if (!seen || !c.P.mood) return; const mood = c.P.mood(seen, c.mood); if (mood === c.mood) return; if (!c.mood) c.home = c.k + 1; c.mood = mood; c.turn = c.P.moods[mood]; c.form = c.turn?.form || c.P.form; c.k = mood ? 0 : c.home % c.form.length; c.b = 0; load(); }
   function lay() {
-    const c = cur, { S, beat, beats } = c, long = beat * beats, n = c.what === 'climb' ? Math.max(0, Math.min(S.bars - 1, st.left < 99 ? HURRY - Math.ceil(st.left) : c.b)) : c.b, chord = c.chords[n % c.chords.length], lift = (S.lift || 1) * (S.swell ? S.swell[0] + (S.swell[1] - S.swell[0]) * n / S.bars : 1), late = (b) => (c.P.swing && Math.abs(b / (c.P.grain || 0.25) % 2 - 1) < 0.01 ? c.P.swing : 0), add = (b, f) => queue.push({ t: c.t + (b + late(b)) * beat, f }), chordAt = (b) => { let ch = chord, from = 0; if (c.split) for (const [x, l] of c.split) { if (b >= from) ch = x; from += l; } return ch; };
+    if (cur.what === 'fight') turned(cur);
+    const c = cur, { S, beat, beats } = c, long = beat * beats, n = c.what === 'climb' ? Math.max(0, Math.min(S.bars - 1, st.left < 99 ? HURRY - Math.ceil(st.left) : c.b)) : c.b, chord = c.chords[n % c.chords.length], lift = (S.lift || 1) * (c.turn?.lift || 1) * (S.swell ? S.swell[0] + (S.swell[1] - S.swell[0]) * n / S.bars : 1), late = (b) => (c.P.swing && Math.abs(b / (c.P.grain || 0.25) % 2 - 1) < 0.01 ? c.P.swing : 0), add = (b, f) => queue.push({ t: c.t + (b + late(b)) * beat, f }), chordAt = (b) => { let ch = chord, from = 0; if (c.split) for (const [x, l] of c.split) { if (b >= from) ch = x; from += l; } return ch; };
     for (const [key, p] of Object.entries(c.P.parts)) {
       const own = S[key]; if (own === 0 || p.from && (VOICES[st.scene] ?? st.found) < p.from && !c.cue) continue; const flee = () => p.flees && shy > ctx.currentTime, put = (b, hz, l, v, k) => { let h = hz * shift; if (key === 'low') while (h < 55) h *= 2; add(b, (t) => { if (!flee()) sound(p, key, h, t, l * beat, v * lift * hand(), k); }); };
       if (p.play === 'hold' || own === 1) {      // a chord is held as long as it lasts; only what changes is played again
@@ -385,7 +397,7 @@ export function makeMusic(name, { timer = true, random = Math.random, heard = nu
     if (to in VOICES) { if (from) hush(1400); walk(t + (from ? 0.35 : 0.1), true); }
     if (to === 'walk' && from === 'photo' && ['map', 'climb'].includes(cur?.what)) { lastTick = t; return; }      // nothing was found: he looked at an old one, and the clock stood
     if (to === 'walk') { if (st.left <= HURRY && from) return; if (from === 'photo') { hush(1200); part = (part + 1) % W.map.form.length; } else if (from || cur) hush(1400); walk(t + (from ? 0.35 : 0.1), !from || from === 'album' || from in VOICES); }
-    if (to === 'fight') { const id = Object.hasOwn(FIGHTS, st.foe || '') ? st.foe : 'set', F = (theme = FIGHTS[id]).form, n = met[id] = (met[id] ?? -1) + 1; hush(60); tidy(); begin('fight', theme, F, t + 0.03, { k: theme.turns ? n % F.length : 0 }); }      // the snow is the break before its first beat
+    if (to === 'fight') { const who = (st.foe === 'master' ? doors[st.map || 0] : st.foe) || '', id = Object.hasOwn(FIGHTS, who) ? who : 'set', F = (theme = FIGHTS[id]).form, n = met[id] = (met[id] ?? -1) + 1; hush(60); tidy(); seen = null; begin('fight', theme, F, t + (theme.intro ? 0.25 : 0.03), { k: theme.intro ? -1 : theme.turns ? n % F.length : 0, mood: null }); }      // the snow is the break before its first beat; an intro waits a moment more, for a page busy with drawing the place drops a stroke that is late, and the Judge's first knock is one
   }
   function hear(what, kind, long) {
     if (!ctx || !on || ctx.state !== 'running') return; const t = ctx.currentTime, y = YIELD[what]; ground.hear(what); if (!W) return; for (const { gain: g } of way) { g.cancelScheduledValues(t); g.setTargetAtTime(WAY.deep, t, 0.003); g.setTargetAtTime(0, t + WAY.hold, WAY.back); }
@@ -398,7 +410,7 @@ export function makeMusic(name, { timer = true, random = Math.random, heard = nu
     }
     if (what === 'foe') { if (st.scene === 'fight' && cur?.what !== 'fight') enter('fight', 'fight'); shy = t + 4; }      // the television after a defeat: the same fight again
     if (what === 'tick') { lastTick = t; if (st.scene === 'walk' && cur?.what !== 'climb') { hush(250); cue('climb', 0.01); } else if (cur?.what === 'climb') { const off = ((cur.t - t) % 1 + 1) % 1; if (Math.min(off, 1 - off) > 0.05 && !queue.some((q) => q.t > t + 0.2)) cur.t = t + 1; } }
-    if (what === 'cry') { hush(70); cue('hit', 0.01); } if (what === 'spin') cue('roll', 0.05); if (what === 'pose') { hush(60); cue('won', 0.01); } if (what === 'fall' && kind !== 'set') { hush(200); cue('lost', 0.5); } if (what === 'over') { sink(1.7); st.scene = null; } if (what === 'done') { hush(400); cue('done', 0.1); } if (what === 'word' && kind === 'again') { hush(400); rest(t + 0.8); }
+    if (what === 'cry') { hush(70); cue('hit', 0.01); } if (what === 'spin') cue('roll', 0.05); if (what === 'pose') { hush(60); cue('won', 0.01); } if (what === 'fall' && theme.hauled && st.scene === 'fight' && seen?.hp > 0) { sink(0.8); if (seen.health > 0) begin('fight', theme, theme.form, t + 0.95, { k: -1, mood: null }); } else if (what === 'fall' && kind !== 'set') { hush(200); cue('lost', 0.5); } if (what === 'over') { sink(1.7); st.scene = null; } if (what === 'done') { hush(400); cue('done', 0.1); } if (what === 'word' && kind === 'again') { hush(400); rest(t + 0.8); }
     if (y) { const g = duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(db(-y[0]), t, 0.02); g.setTargetAtTime(1, t + (what === 'cry' ? long || y[1] : y[1]), 0.25); }
   }
   function now(s) { const from = st.scene, was = st.place; const { scene, ...rest } = s; Object.assign(st, rest); if (['walk', 'photo', 'fight', 'album', 'menu', 'gallery'].includes(scene)) st.scene = scene; if (!ctx || !on) return; if (st.place !== was) room.be(st.place); if (st.scene !== from) enter(st.scene, from); }
@@ -409,5 +421,5 @@ export function makeMusic(name, { timer = true, random = Math.random, heard = nu
     while (cur && cur.t < until) lay(); queue.sort((a, b) => a.t - b.t); while (queue.length && queue[0].t < until) { const q = queue.shift(); if (q.t > t - 0.15) q.f(q.t); }
   }
   const run = () => { if (timer && ctx && on && W && !clock) clock = setInterval(tick, TURN); };
-  return { name, wake, hear, now, tick, start() { on = true; run(); if (ctx && W && st.scene) enter(st.scene, null); }, stop() { if (ctx && on) hush(300); on = false; clearInterval(clock); clock = null; } };
+  return { name, wake, hear, now, tick, sees(s) { seen = s; }, start() { on = true; run(); if (ctx && W && st.scene) enter(st.scene, null); }, stop() { if (ctx && on) hush(300); on = false; clearInterval(clock); clock = null; } };
 }

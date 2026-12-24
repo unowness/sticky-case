@@ -34,12 +34,15 @@ import { FULL, KINDS, START, THINGS, deal } from '../clay-battle/rules.js';
 import { stream } from '../../core/rng.js';
 import { makeShove } from '../clay-battle/shove.js';
 import { makeWon } from '../clay-battle/won.js';
-import { LYING, HEADLINES, HURRY, MAPS, QUICK, SHOTS, clockFace, flingTo, makeGrass, makeRun } from './run.js';
-import { GRID, emptyPlace, makePhoto, pile } from './photo.js';
+import { LYING, HEADLINES, FLING, HURRY, MAPS, QUICK, SHOTS, clockFace, flingTo, makeGrass, makeRun } from './run.js';
+import { CARD as PHOTO, GRID, emptyPlace, makePhoto, pile } from './photo.js';
 import { makeHand, makeSaved, makeStarts } from './saved.js';
 import { makeMenu } from './menu.js';
 import { makeHero } from './hero.js';
 import { makeSigns } from './signs.js';
+import { SENSES, aim as aimFor, lands, listen, opening } from './senses.js';
+import { TELLS, makeEyes } from './eyes.js';
+import { SNAP, hangSnap, makeSnap } from './snap.js';
 import { TOP as OFFER, makePick } from './pick.js';
 import { makeBack } from './back.js';
 import { makeJuice } from './juice.js';
@@ -133,8 +136,8 @@ function tell(says, at) {      // `says`: the name and the rule; `at`: the heigh
   ui.mesh(knead(block(w, h, 6, 6), 0.5, 14), ui.M.tvDark, g, x0 + w / 2, -(y0 + h / 2), -4); ui.root.add(g); kitTell.left = 2.6; sounds.play('glint');
 }
 
-// the signs at the edge; a tap on one turns the camera until its crystal lies ahead
-const signs = makeSigns(ui, { free: F.free, under: () => (ROGUE ? armed.bottom() + 50 : 0), foot: F.foot, low: () => (tips.on ? OVER_TIP : F.foot[1]), side: F.side, W, lefty: LEFTY, calm, inks: inHand, colours: Object.fromEntries(NAMES.map((p) => [p, PLACES[p].sign])), label: (p) => `The picture ${{ garden: 'in the garden', gate: 'in the graveyard', clocks: 'among the clocks', hollow: 'under the mushrooms' }[p]}: turn that way`, felt: () => sounds.play('go'), give: (b) => touch.give(b), press(c) { if (mode !== 'walk') return back(); run.going = true; face(c.x - state.hero.x, c.z - state.hero.z); } });
+// the signs at the edge; a tap on one turns the camera until its photograph lies ahead
+const signs = makeSigns(ui, { free: F.free, under: () => (ROGUE ? armed.bottom() + 50 : 0), foot: F.foot, low: () => (tips.on ? OVER_TIP : F.foot[1]), side: F.side, W, lefty: LEFTY, calm, colours: Object.fromEntries(NAMES.map((p) => [p, PLACES[p].sign])), label: (p) => `The picture ${{ garden: 'in the garden', gate: 'in the graveyard', clocks: 'among the clocks', hollow: 'under the mushrooms' }[p]}: turn that way`, felt: () => sounds.play('go'), give: (b) => touch.give(b), press(c) { if (mode !== 'walk') return back(); run.going = true; face(c.x - state.hero.x, c.z - state.hero.z); } });
 
 // What a new player is told of his things (tips.js), and what he has learned (lessons.js): ?hints=1 as if he had never played, ?hints=0 none
 let shelf, fresh = ''; try { shelf = localStorage; } catch { /* a closed window keeps nothing */ }
@@ -142,8 +145,10 @@ const tips = makeTips(over, { calm }), lessons = makeMapLessons(shelf, Q.get('hi
 const heals = (k) => (THINGS[k].drink || 0) * (k === 'coffee' ? kitRules().coffee : 1), holds = (k) => pockets.find((p) => p.kind === k);
 function teach(dt) {
   const drink = ['flask', 'coffee'].find((k) => holds(k) && hp <= FULL - heals(k)), about = { drink, coffee: !drink && wake.left <= 0 && holds('coffee') && 'coffee', fling: fresh && holds(fresh) && fresh }, free = Q.get('hints') !== '0' && mode === 'walk' && run.going && !door?.note && !kitTell.g && !state.enemies.some((e) => e.chasing);
-  const k = lessons.tick(dt, free, about), p = k && holds(about[k]); tips.show(p ? MAP_SAYS[k](heals(about[k])) : null, p ? dentAt(pockets.indexOf(p))[0] : 0); return { p, lift: tips.frame(dt) };
+  const k = lessons.tick(dt, free, about), p = k && holds(about[k]); tips.show(p ? TELLS[k === 'fling' && about[k]] || MAP_SAYS[k](heals(about[k])) : null, p ? dentAt(pockets.indexOf(p))[0] : 0); return { p, lift: tips.frame(dt) };
 }
+
+const eyes = makeEyes({ scene, ui, calm });      // what the foes see and hear (senses.js)
 
 // the things in the grass, under the same lamp
 { const key = new THREE.DirectionalLight('#ffffff', 2.4), fill = new THREE.DirectionalLight('#8888ff', 1.2); key.position.set(0.5, 1, 0.8); fill.position.set(-1, 0.4, -0.6); scene.add(key, fill, new THREE.AmbientLight('#ffffff', 1)); }
@@ -183,9 +188,9 @@ function settle(again) {
   if (T) brew(0); if (plot) { scene.remove(plot); plot.traverse((o) => o.geometry?.dispose()); }
   plot = new THREE.Group(); scene.add(plot); land = makeLand(run.seedOf(run.n), run.base()); dealer = stream(run.seedOf(run.n), 'deal'); ({ world, T, things, camps } = land); wake.stride = T.hero.speed; state = makeState(world, null, T); clock = makeClock('puppet', T);
   state.enemies.forEach((e) => { e.place = camps.find((c) => c.id === e.camp).place; }); ground = makeGround(land, groundMap, shared); plot.add(ground.mesh);
-  { const who = campsOf(run.seedOf(run.n), atlas.foes.cells, tv, bossOf(run.n, run.base())); state.enemies.forEach((e) => { e.home = e.place; e.place = who[e.place]; }); }      // one of the nine may hold a camp (../clay-battle/foes.js holders): from here on `place` says who he is, `home` whose country he stands in
+  { const who = campsOf(run.seedOf(run.n), atlas.foes.cells, tv, bossOf(run.n, run.base())); state.enemies.forEach((e) => { e.country = e.place; e.place = who[e.place]; }); }      // one of the nine may hold a camp (../clay-battle/foes.js holders): from here on `place` says who he is, `country` whose land he stands in; `home` is the spot he strolls round and goes back to (core/sim.js: until 2026-12-24 the country's name was written over it, and whoever stood at his camp neither strolled nor saw anybody)
   const props = makeCards(plot, propsMap, atlas.props.size, atlas.props.cells, land.cards.length); for (const c of land.cards) props.add({ ...c, shadow: c.shadow ?? 1 });
-  leaves = makeLeaves(world, plot); if (place) leaves.flat(PLACES[place].grass); things.forEach(lay); grass = makeGrass(things); lamps = world.crystals.map((c) => { const g = makeThing('crystal', inGrass); g.scale.setScalar(1.35 / 52); plot.add(g); return { c, g }; }); signs.set(world.crystals.map((c) => ({ c, place: land.placeOf(c.x, c.z) })));
+  leaves = makeLeaves(world, plot); if (place) leaves.flat(PLACES[place].grass); things.forEach(lay); grass = makeGrass(things); lamps = world.crystals.map((c, k) => { const s = makeSnap(scenes[run.base()][k]); plot.add(s.g); return { c, ...s }; }); signs.set(world.crystals.map((c, k) => ({ c, place: land.placeOf(c.x, c.z) })));
   if (again) run.again(); else { run.open(world, T.hero.speed); bagWas = [...bag]; hpWas = hp; } shoes(); for (const q of slots) { if (q.photo) q.g.remove(q.photo.g); q.photo = null; } for (const f of flights) ui.root.remove(f.g); commands.length = flights.length = later.length = 0; want = near = prize = null; bend = acc = 0; actor.forget();
   if (again) { arm(armsWas.gun); lying = armsWas.lying; putDown(); } else lying = null;      // a new map gets its weapon at the gate, when it is known what he wears
   yaw = yawTo = Math.PI * 0.25; focus.set(state.hero.x, 0, state.hero.z);
@@ -194,7 +199,7 @@ function settle(again) {
 
 // What the shoes-kind trinkets do to a map: the pace (the time of the map was reckoned at his own pace before it), and nobody gives chase. Every time a map is laid, again too.
 // The pace from the map's plain one, kept once (`land.walk`): T is land.T, and settle and the gate both call this (it made 1.25 into 1.56, the line-editor, 2026-12-19)
-function shoes() { const k = kitRules(); land.walk ??= T.hero.speed; wake.stride = T.hero.speed = land.walk * k.pace; land.hear ??= T.enemies.aggroRadius; T.enemies.aggroRadius = k.hidden ? 0 : land.hear * k.loud; T.enemies.blind = !!k.sneak; land.stroll = k.stroll; strolled = 0; }
+function shoes() { const k = kitRules(); land.walk ??= T.hero.speed; wake.stride = T.hero.speed = land.walk * k.pace; land.hear ??= T.enemies.aggroRadius; T.enemies.aggroRadius = k.hidden ? 0 : land.hear * k.loud; T.enemies.sight = SENSES.half; land.stroll = k.stroll; strolled = 0; }
 let strolled = 0;      // seconds on foot since the socks healed him last
 // Once a map, at its gate, after the pick: the seconds of the wind-up key and the lunchbox's coffee; what he has then is what he has if the time runs out.
 function gate() { const k = kitRules(); shoes(); if (gated === run.n) return; gated = run.n; if (k.wind) { run.left += k.wind; run.entry += k.wind; clockJump = 1.5; kit.flash(by(worn, 'wind')); } if (k.lunch) { carry([...bag, k.lunch]); const q = pockets.find((p) => p.kind === k.lunch); if (q) q.hop = 1; kit.flash(by(worn, 'lunch')); } bagWas = [...bag]; hpWas = hp;
@@ -261,11 +266,13 @@ function use(k) {
   if (drink) { p.no = 1; sounds.play('dry'); return; }      // a flask when he is whole only shakes, as in a fight: it is worth too much to be lost by a slip
   fling(p, k);
 }
-// What cannot be drunk flies out of its pocket (the owner, 2026-12-24: «чтобы ты их выкидывал как-то»): ahead of him, down, one hop, and it lies there to be taken again (run.js flingTo, makeGrass)
+// What cannot be drunk flies out of its pocket (the owner, 2026-12-24: «чтобы ты их выкидывал как-то»): ahead of him, down, one hop, and it lies there to be taken again (run.js flingTo, makeGrass).
+// With a foe in sight and near it flies for him, by itself: a stone past him, a clock and a skull at his feet (senses.js; the owner, sheet 1087)
 function fling(p, k) {
-  const { kind } = p, h = state.hero, lies = [...things, ...flights.map((f) => f.lands), prize, OUT && door.at, ...world.crystals.map((c) => c.stand)].filter(Boolean), t = { kind, phase: time % 6, flung: true, leap: 0, ...flingTo(world, { x: h.x, z: h.z, facing: h.facing, pace: h.moving ? T.hero.speed : 0 }, lies) }, g = makeThing(kind, inHand);
+  const { kind } = p, h = state.hero, lies = [...things, ...flights.map((f) => f.lands), prize, OUT && door.at, ...world.crystals.map((c) => c.stand)].filter(Boolean), seen = state.enemies.filter((e) => { const [x, y] = project(e.x, 1, e.z); return x > 0 && x < W && y > 0 && y < F.foot[1]; }), shown = (q) => { const at = project(q.x, 0.3, q.z); return at[0] > 24 && at[0] < W - 24 && clearOf(...at) > 0.9; },
+    t = { kind, phase: time % 6, flung: true, leap: 0, ...(aimFor(world, h, seen, kind, lies, world.crystals.map((c) => c.stand), FLING.hop, shown) || flingTo(world, { x: h.x, z: h.z, facing: h.facing, pace: h.moving ? T.hero.speed : 0 }, lies)) }, g = makeThing(kind, inHand);
   lessons.done('fling'); carry(bag.toSpliced(bag.lastIndexOf(kind), 1)); p.hop = 0.7; ui.root.add(g); sounds.play('throw'); show(['me-fire', 500], ['me']);
-  flights.push({ g, lands: t, from: dentAt(k), get to() { return raw(t.first.x, 0.26, t.first.z); }, small: 0.8 / 52 * metre(h.x, h.z), t: 0, done() { ui.root.remove(g); lay(t); const gone = grass.drop(t); if (gone) plot.remove(gone.g); sounds.play('land', kind); } });
+  flights.push({ g, lands: t, from: dentAt(k), get to() { return raw(t.first.x, 0.26, t.first.z); }, small: 0.8 / 52 * metre(h.x, h.z), t: 0, done() { ui.root.remove(g); lay(t); const gone = grass.drop(t); if (gone) plot.remove(gone.g); sounds.play('land', kind); const who = lands(state, world, kind, t); if (who.length) { eyes.sound(t); tv.who = SCENES[who[0].place].foe.faces; show([{ stone: 'foe-calm', skull: 'foe-scared', clock: 'clock-mad' }[kind], 1100], ['me-proud', 700], ['me']); } } });
 }
 // one hop on from where it came down, and it rests
 function leaps(t, dt) { t.leap = calm ? 1 : Math.min(1, t.leap + dt / 0.34); const u = t.leap, { x, z } = t.first; t.g.position.set(x + (t.x - x) * u, 0.26 + Math.sin(u * Math.PI) * 0.6, z + (t.z - z) * u); t.g.rotation.x = -0.5 - (1 - u) * 5; }
@@ -279,16 +286,17 @@ function back() { if (mode === 'look') { mode = 'walk'; look.p.hop = 0.6; look.p
 const photo = { now: null, t: 0, off: 0, k: 0, again: false, hop: 0 };
 const apart = { x: 0, to: 0, tv: 0, dark: true, dim: new THREE.Mesh(new THREE.PlaneGeometry(W * 2, H * 2), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })), homes: [ui.hp, where, ...slots.map((q) => q.g), ui.blow, wake.g, ...pockets.map((p) => p.g)].map((g) => [g, g.position.x, g.position.y, g.position.y < -H / 2 ? -240 : 300]) };
 apart.dim.position.set(W / 2, -H / 2, 0); apart.dim.renderOrder = 5; over.root.add(apart.dim);
+// The thing that hung there is the thing that comes to him: the card begins where it was, as large as it was (`from`)
 function shoot(k) {
-  mode = 'photo'; const p = evidence(run.base(), k); p.g.position.z = 200; ui.root.add(p.g); Object.assign(photo, { now: p, t: 0, off: 0, k, again: false }); run.shot(k); saved.add(nameOf(run.base(), k)); sounds.play('photo'); show(['me-find']); white = 1;
+  mode = 'photo'; const p = evidence(run.base(), k), { c, g } = lamps[k], [x, y] = raw(c.x, SNAP.up, c.z); photo.from = [Math.max(-60, Math.min(W + 60, x)), Math.max(-60, Math.min(H + 60, y)), SNAP.wide * metre(c.x, c.z) / PHOTO[0]]; g.visible = false; p.g.position.z = 200; ui.root.add(p.g); Object.assign(photo, { now: p, t: 0, off: 0, k, again: false }); run.shot(k); saved.add(nameOf(run.base(), k)); sounds.play('photo'); show(['me-find']); white = 1;
 }
 function takeOut(k) {
   if (mode !== 'walk') return back(); if (!slots[k].photo) return; mode = 'photo'; const p = evidence(run.base(), k); ui.root.add(p.g); Object.assign(photo, { now: p, t: 0, off: 0, k, again: true }); slots[k].photo.g.visible = false;
 }
-// a press that comes before the picture has arrived only shakes it: he may still be pressing his way to the crystal
+// a press that comes before the picture has arrived only shakes it: he may still be pressing his way to it
 function putAway() { if (photo.off) return; if (photo.t < (photo.again ? 0.25 : 0.6)) { photo.hop = 1; return; } photo.off = 0.001; if (!photo.again) commands.push({ type: 'close' }); }
 function stored() {
-  const q = slots[photo.k]; ui.root.remove(photo.now.g); if (photo.again) { q.photo.g.visible = true; q.hop = 0.6; photo.now = null; sounds.play('card'); mode = 'walk'; return; } if (!q.photo) { q.photo = makePhoto(scenes[run.base()][photo.k]); q.photo.g.scale.setScalar(SLOT); q.photo.g.position.z = 3; q.g.add(q.photo.g); } q.hop = 1; photo.now = null; sounds.play('card'); show(['me-proud', 800], ['me']); mode = 'walk'; lamps[photo.k].g.visible = false; if (OUT) carryStored(); if (run.full()) finish();
+  const q = slots[photo.k]; ui.root.remove(photo.now.g); if (photo.again) { q.photo.g.visible = true; q.hop = 0.6; photo.now = null; sounds.play('card'); mode = 'walk'; return; } if (!q.photo) { q.photo = makePhoto(scenes[run.base()][photo.k]); q.photo.g.scale.setScalar(SLOT); q.photo.g.position.z = 3; q.g.add(q.photo.g); } q.hop = 1; photo.now = null; sounds.play('card'); show(['me-proud', 800], ['me']); mode = 'walk'; if (OUT) carryStored(); if (run.full()) finish();
 }
 // all three: the evidence on the open sky, and the next map. After the last one the nine straighten themselves, go blank and come out again as one
 // portrait: the set that hung in the corner all the time. Then it is his turn (boss).
@@ -362,7 +370,7 @@ async function meet(e, place, more) {
   mode = 'fight'; guest.contentWindow.postMessage({ foe: place, hp, things: dealt(), map: run.n, kit: worn, gun, spent: used, seed: chance(e.id || e), ...more }, location.origin); guest.classList.add('on'); guest.focus();
 }
 // a foe of the map, and the master behind its door: he is fought with the health there is, and lost to him the run is over, as with any foe of the map
-const caught = (e) => meet(e, e.place, { sneak: !e.chasing }), master = () => meet('master', bossOf(run.n, run.base()), { master: true });
+const caught = (e) => meet(e, e.place, opening(e, state.hero, T)), master = () => meet('master', bossOf(run.n, run.base()), { master: true });
 addEventListener('message', async (m) => {
   if (m.source !== guest.contentWindow || m.origin !== location.origin) return; const d = m.data; if (d.fight === 'ready') { ready = true; return; } if (mode !== 'fight') return; if (d.fight === 'settings') return void settingsFrom('fight');
   if (d.spent) used = d.spent; if (against === 'set') { guest.classList.remove('on'); last = performance.now(); if (d.fight === 'won') return void ending(); return void boss(); }
@@ -396,7 +404,7 @@ function pressable() {
   if (mode !== 'walk') return []; const list = [], put = (key, at, half, spare, act) => { if (at[0] > -10 && at[0] < W + 10 && at[1] > 20 && at[1] < H) list.push({ key, at, half, spare, felt() { sounds.play('go'); mark = { x: key.x, z: key.z, age: 0 }; }, let(no) { if (no) mark = null; }, act() { run.going = true; still = 0; want = null; act(); } }); };
   for (const t of things) { const at = raw(t.x, t.g.position.y, t.z), r = 26 * t.big * metre(t.x, t.z); if (clearOf(...at) > 0.35) put(t, at, [r, r], 18, () => { want = t; commands.push({ type: 'tapGround', x: t.x, z: t.z }); }); }
   if (prize) { const at = raw(prize.x, prize.up, prize.z), r = prize.wide * 0.45 * metre(prize.x, prize.z); if (clearOf(...at) > 0.35) put(prize, at, [r, r], 14, () => { want = prize; commands.push({ type: 'tapGround', x: prize.x, z: prize.z }); }); }
-  for (const { c, g } of lamps) if (g.visible) { const m = metre(c.x, c.z); put(c, raw(c.x, g.position.y, c.z), [0.5 * m, 0.7 * m], 14, () => commands.push({ type: 'tapCrystal', id: c.id })); }
+  for (const { c, g } of lamps) if (g.visible) { const m = metre(c.x, c.z); put(c, raw(c.x, g.position.y, c.z), [SNAP.wide / 2 * m, SNAP.wide * 0.55 * m], 14, () => commands.push({ type: 'tapCrystal', id: c.id })); }
   if (OUT && run.haul.full()) { const [x, low] = raw(door.at.x, 0, door.at.z), [, top] = raw(door.at.x, door.tall, door.at.z), h = (low - top) / 2; put(door.at, [x, low - h], [0.8 * metre(door.at.x, door.at.z), h], 10, carryGo); }      // the door, once he has all three
   for (const f of state.enemies) { const [x, low] = project(f.x, 0, f.z), [, top] = project(f.x, FOES[f.place], f.z), h = (low - top) / 2; put(f, [x, low - h], [h * 0.72, h], 6, () => commands.push({ type: 'tapEnemy', id: f.id })); }
   return list;
@@ -421,7 +429,7 @@ function rules(dt) {
   if (wake.left > 0 && run.going) { wake.left -= dt; if (wake.left <= 0) { brew(0); sounds.play('cold'); } }
   acc += dt; while (acc >= STEP && mode === 'walk') {
     acc -= STEP; const h = state.hero; if (bend > 0) { if (bend < 0.2 && commands.length) bend = 0; bend -= STEP; state.t += STEP; h.px = h.x; h.pz = h.z; continue; }
-    step(state, world, commands.splice(0), STEP, T);
+    step(state, world, commands.splice(0), STEP, T); listen(state, world, STEP);
     // the fight is read from the world's state, not only from its one event: a foe that caught him while the picture flew to its pocket (the step of the 'photo' branch, at the top of rules) left an event nobody read, and he stood beside it for ever (2026-12-18 «Зависает перед дракой иногда»)
     if (state.mode === 'battle') return void caught(state.enemies.find((q) => q.camp === state.battle.camp));
     for (const e of state.events) {
@@ -449,17 +457,17 @@ function people(dt, alpha) {
   // each foe is one painted drawing, rocked from foot to foot like a puppet on a stick
   let closest = null, best = 7; state.enemies.forEach((e, n) => {
     const p = clock.pose(e.id, { x: e.px + (e.x - e.px) * alpha, y: 0, z: e.pz + (e.z - e.pz) * alpha, facing: e.facing }), moving = Math.hypot(e.x - e.px, e.z - e.pz) > 1e-4, run = e.chasing || e.hurry ? 2 : 1, b = Math.floor(clock.world * 3 * run + n) % 2, a = across(Math.sin(e.facing), Math.cos(e.facing)); if (Math.abs(a) > 0.25) e.flip = a < 0 ? 1 : -1;
-    foes.put(n, { x: p.x, z: p.z, lift: moving && b ? 0.1 : 0, name: e.place, height: FOES[e.place] * (1 - 0.09 * touch.give(e)), anchor: atlas.foes.anchor[e.place], flip: e.flip || 1, lean: moving ? (b ? 0.06 : -0.06) * run * 0.8 : 0.012 * Math.round(Math.sin(clock.world * 2 + n)), solid: true });
+    foes.put(n, { x: p.x, z: p.z, lift: moving && b ? 0.1 : 0, name: e.place, height: FOES[e.place] * (1 - 0.09 * touch.give(e)), anchor: atlas.foes.anchor[e.place], flip: e.flip || 1, lean: moving ? (b ? 0.06 : -0.06) * run * 0.8 : 0.012 * Math.round(Math.sin(clock.world * 2 + n)), solid: true, tone: eyes.foe(n, e, { top: project(p.x, FOES[e.place] + 0.25, p.z), clear: clearOf, fwd, dt }) });
     const d = Math.hypot(e.x - state.hero.x, e.z - state.hero.z); if (d < best) { best = d; closest = e; }
   }); foes.trim(state.enemies.length); if (!state.enemies.length) near = null;
   if (closest && !ready) loadGuest();
   const now = closest && `${closest.id}${closest.chasing ? '!' : ''}`; if (now !== near && mode === 'walk') { near = now; if (closest) { if (closest.chasing) sounds.play('foe'); tv.who = SCENES[closest.place].foe.faces; closest.chasing ? show(['foe-mad', 700], ['me-scared', 900], ['foe-mad']) : show(['foe-grin', 1400], ['me-scared', 700], ['foe-grin']); } else show(['me']); }
 
-  // the clay in the grass: it hops now and then, so that it is seen; the crystals hang and turn
+  // the clay in the grass: it hops now and then, so that it is seen; the photographs hang and turn (snap.js)
   let n = 0; const spot = (x, z, s) => { spots.setMatrixAt(n++, m4.makeScale(s, 1, s * 0.8).setPosition(x, 0.015, z)); };
   for (const t of things) { const b = clock.world * 1.6 + t.phase, hop = Math.max(0, Math.sin(b) - 0.75) * 1.1, seen = clearOf(...project(t.x, 0.26, t.z)); const g = touch.give(t); const rise = risen(t, dt); t.g.scale.setScalar(t.big * rise * seen * (1 - 0.26 * g)); t.g.position.set(t.x, 0.26 + hop * (1 - Math.max(0, g)), t.z); t.g.rotation.set(-0.5, yaw + Math.sin(clock.world * 0.9 + t.phase) * 0.5, 0.12, 'YXZ'); spot(t.x, t.z, (0.36 - hop * 0.3) * rise * seen); if (t.leap < 1) leaps(t, dt); }
   if (prize) { const seen = clearOf(...project(prize.x, prize.up, prize.z)), hop = prize.frame(dt, clock.world, camera, seen, touch.give(prize)); spot(prize.x, prize.z, (0.52 - hop * 0.3) * seen); }
-  lamps.forEach(({ c, g }, k) => { g.position.set(c.x, 1.75 + Math.sin(clock.world * 1.6 + c.x) * 0.12, c.z); const p = touch.give(c); g.rotation.y = clock.world * 0.9; g.scale.setScalar(1.35 / 52 * (1 - 0.18 * p)); ground.uniforms.gems.value[k].set(c.x, c.z, g.visible ? 1.35 + Math.sin(clock.world * 1.6) * 0.08 + p * 0.45 : 0); }); spots.count = n; spots.instanceMatrix.needsUpdate = true;
+  lamps.forEach((l, k) => { const { c, g } = l, p = touch.give(c); hangSnap(l, c, { time: clock.world, yaw, give: p }); ground.uniforms.gems.value[k].set(c.x, c.z, g.visible ? 1.35 + Math.sin(clock.world * 1.6) * 0.08 + p * 0.45 : 0); }); spots.count = n; spots.instanceMatrix.needsUpdate = true;
   if (OUT) door.frame(dt, { open: run.haul.full(), yaw, time: clock.world, give: touch.give(door.at), gem: ground.uniforms.gems.value[3] });
   if (mark) mark.age = Math.min(0.14, mark.age + dt); if (state.marker !== marked) { marked = state.marker; if (marked && mark) marked.at -= mark.age; mark = null; } else if (mark && !touch.down && !commands.length) mark = null;      // one ring: it begins under the finger, waits there, and the walk goes on with it
   const m = mark || state.marker; ground.uniforms.mark.value.set(m ? m.x : 0, m ? m.z : 0, m ? m.age ?? state.t - m.at : 9, m && m.ok !== false ? 1 : 0); leaves({ x: focus.x + fwd.x * 3, z: focus.z + fwd.z * 3 }, clock.world, clock.wind, clock.gust);
@@ -473,13 +481,13 @@ function hands(dt, now) {
   ui.hp.rotation.z = Math.sin(now / 24) * hpJump * 0.12; ui.hp.scale.setScalar(ICON.heart * (1 + hpJump * 0.2)); health.frame(dt, beat); if (!calm) ui.heartbeat(time); setClock(); ui.blow.rotation.z = Math.sin(now / 24) * clockJump * 0.1; ui.blow.scale.setScalar(1 + clockJump * 0.16);
   slots.forEach((q, k) => { q.hop = ease(q.hop, dt, 4); q.g.rotation.z = (k - 1) * -0.04 + Math.sin(now / 30) * q.hop * 0.12; q.g.scale.setScalar((1 + q.hop * 0.35) * (1 - 0.12 * touch.give(q.b))); }); late.frame(dt, beat, calm ? 0 : 2); cheer?.frame(dt, beat, calm ? 0 : 1.2); banner.frame(dt, beat, 0); for (const k in signsOf) signsOf[k].frame(dt, beat, 0); for (const g of gains) g.frame(dt, beat, calm ? 0 : 1.2); menu.frame(dt, beat); fallen.frame(dt, beat); won.frame(dt, beat); kit.g.visible = !menu.on && ROGUE; kit.frame(dt); armed.frame(dt, !menu.on && ROGUE && mode !== 'pick'); kitPick.frame(dt, beat); backdrop.frame(dt, !menu.on); juice.frame(dt, !menu.on, kit); if (kitTell.g) { kitTell.left -= dt; kitTell.g.visible = kitTell.left > 0 && ['walk', 'pick'].includes(mode); if (kitTell.left <= 0) { ui.root.remove(kitTell.g); kitTell.g = null; } }
   signs.frame(dt, beat, { x: state.hero.x, z: state.hero.z, at: PIVOT, right: shared.right.value, fwd, squash: Math.sin(tilt), project, lit: (c) => lamps.find((l) => l.c === c).g.visible, on: mode === 'walk' });
-  if (OUT) carryHands(dt, beat);
+  eyes.frame(dt, beat, state.enemies.length, mode === 'walk'); if (OUT) carryHands(dt, beat);
   // all of it floats (float.js); for a photograph it leaves by the nearer edge
   const alone = photo.now && !photo.off ? 1 : 0, leave = (x, to) => (calm ? to : x + (to - x) * (1 - Math.exp(-dt * (to ? 11 : 8)))); apart.to = alone || kitPick.on ? 1 : 0; if (apart.to) apart.dark = !!alone; apart.x = leave(apart.x, apart.to); apart.tv = leave(apart.tv, alone);      // the set leaves for a photograph, not for a pick: it is the way to Settings
   apart.homes.forEach(([g, x, y, go], k) => { const b = g === where ? bob(0, 0) : bob(`home${k}`); g.position.x = x + b.x + (g === ui.hp ? apart.out.hp : k > 1 && k < 2 + SHOTS ? apart.out.slot : 0); g.position.y = y + go * apart.x + b.y; }); apart.dim.visible = apart.x > 0.01 && !menu.on && apart.dark; apart.dim.material.opacity = apart.x * 0.72; apart.dim.material.color.set(pal.ink);
-  if (photo.now) {      // up from below, a little crooked; and away to its slot
-    photo.t += dt; const g = photo.now.g, u = calm ? 1 : 1 - (1 - Math.min(1, Math.max(0, photo.t - 0.16) / 0.42)) ** 3, [sx, sy] = slotAt(photo.k); if (photo.off) photo.off = Math.min(1, photo.off + dt / 0.36); const o = photo.off * photo.off; photo.now.dev = photo.again ? 1 : Math.min(1, (photo.t - 0.4) / 2); const w = photo.again ? Math.max(o, 1 - u) : o;      // taken out again, it comes from its slot
-    g.position.set(W / 2 + (sx - W / 2) * w, -(CARD_AT[0] + (photo.again ? 0 : (1 - u) * 620) + (sy - CARD_AT[0]) * w), 200 - 190 * o); photo.hop = ease(photo.hop, dt, 9); g.scale.setScalar((CARD_AT[1] + (SLOT - CARD_AT[1]) * w) * (1 - 0.05 * photo.hop)); g.rotation.z = (-0.03 + (1 - u) * 0.3) * (1 - o) + Math.sin(beat * 0.5) * 0.004; if (photo.off >= 1) stored();
+  if (photo.now) {      // from where it hung, a little crooked; and away to its slot
+    photo.t += dt; const g = photo.now.g, u = calm ? 1 : 1 - (1 - Math.min(1, Math.max(0, photo.t - 0.16) / 0.42)) ** 3, [sx, sy] = slotAt(photo.k); if (photo.off) photo.off = Math.min(1, photo.off + dt / 0.36); const o = photo.off * photo.off; photo.now.dev = photo.again ? 1 : Math.min(1, (photo.t - 0.4) / 2); const w = photo.again ? Math.max(o, 1 - u) : o, [fx, fy, fs] = photo.again ? [W / 2, CARD_AT[0], CARD_AT[1]] : photo.from.map((v, n) => v + ([W / 2, ...CARD_AT][n] - v) * u);      // taken out again, it comes from its slot
+    g.position.set(fx + (sx - fx) * w, -(fy + (sy - fy) * w), 200 - 190 * o); photo.hop = ease(photo.hop, dt, 9); g.scale.setScalar((fs + (SLOT - fs) * w) * (1 - 0.05 * photo.hop)); g.rotation.z = (-0.03 + (1 - u) * 0.3) * (1 - o) + Math.sin(beat * 0.5) * 0.004; if (photo.off >= 1) stored();
   }
   if (sheetOf) { sheetOf.t += dt; for (const c of sheetOf.list) { const u = c.at < 0 ? 1 : Math.max(0, Math.min(1, (sheetOf.t - c.at) / 0.22)); c.g.visible = u > 0; c.g.position.set(c.x, -c.y, 30 + c.n); const q = (sheetOf.t - sheetOf.turn - c.n * 0.16) / 0.5; if (q > 0) { if (q > 1 && !c.done) { c.done = true; c.ph.turn(portrait, c.col, c.row); sounds.play('card'); } c.ph.dev = calm ? 1 : q < 1 ? 1 - q : Math.min(1, (q - 1) / 4); } c.g.rotation.z = (c.lean + (1 - u) * 0.5) * (q > 0 ? Math.max(0, 1 - q) ** 2 : 1); c.g.scale.setScalar(GRID * (1 + (1 - u) * 1.6)); } } if (sheetOf || menu.on) { airs.forEach((m, k) => { if (m.material.map && !calm) m.material.map.offset.x = beat * 0.009 * (k ? 1.35 : 1); }); }
   if (look.p) look.t = Math.min(1, look.t + dt / 0.22); const tip = teach(dt);
@@ -525,6 +533,6 @@ if (wide) {
   document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i);
 }
 effect(chosenFx(Q.get('fx'))); if (PLACES[Q.get('at')]) go(Q.get('at')); const kept = sessionStorage.getItem(KEPT); if (kept) { sessionStorage.removeItem(KEPT); const hash = location.hash; history.replaceState(null, '', location.pathname + location.search); await resume(JSON.parse(kept), hash === '#settings'); } else if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); await toPage('settings'); } else if (LATER[Q.get('at')]) LATER[Q.get('at')](); else if (!Q.has('at')) await firstPage(); else if (['walk', 'pick'].includes(Q.get('at'))) { people(0, 0); pickTrinket(); } crt.snow.value = 0;      // ?at=walk: straight into a run
-window.map = { armed, tips, lessons, signs, get gun() { return gun; }, set gun(id) { arm(id); }, get prize() { return prize; }, get lying() { return lying; }, swapGun, sounds, touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, backdrop, juice, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, against: () => against, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
+window.map = { get lamps() { return lamps; }, armed, tips, lessons, signs, get gun() { return gun; }, set gun(id) { arm(id); }, get prize() { return prize; }, get lying() { return lying; }, swapGun, sounds, touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, backdrop, juice, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, against: () => against, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
 window.carry = OUT ? { get haul() { return run.haul; }, door, go: carryGo, out: carryOut, woken } : null;
 requestAnimationFrame(frame); setTimeout(loadGuest, 2500); window.sketchReady = true; arrived(); document.querySelector('.wait')?.remove(); window.clipStep = () => {};

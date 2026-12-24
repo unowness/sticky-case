@@ -64,7 +64,7 @@ export function makeCarry(maps = 3) {
       const free = state.enemies.filter((e) => !e.chasing); Object.assign(T.enemies, { wanderRadius: CARRY.roam, chaseSpeed: CARRY.chase });
       for (const p of posts(world, c.held)) {
         const e = free.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).shift(); if (!e) return; const way = findPath(world, e, p)?.points || [p];
-        Object.assign(e, { home: p, post: true, tired: false, hurry: CARRY.run, to: way[0], way: way.slice(1) });
+        Object.assign(e, { home: p, post: true, tired: false, hurry: CARRY.run, to: way[0], way: way.slice(1), heard: null, lost: false });      // `heard`, `lost`: whatever was thrown for him before (senses.js) is forgotten
       }
     },
     atGate: (hero, world) => Math.hypot(hero.x - world.start.x, hero.z - world.start.z) <= CARRY.gate,

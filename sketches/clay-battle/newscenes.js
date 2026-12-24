@@ -11,7 +11,7 @@ import { BOSSES, NEW, NEW_IDS, SAYS, holders } from './foes.js';
 import { askData } from './ask.js';
 import { addFoe, relift } from './dye.js';
 import { addPaints, mix } from './gamma.js';
-import { lend as lendTheme } from './music.js';
+import { behind, lend as lendTheme } from './music.js';
 import { lend as lendVoice } from './voice.js';
 import { stream } from '../../core/rng.js';
 
@@ -70,7 +70,7 @@ if (NEW_ON) {
     const whole = WHOLE[id], w = { ...STAND[id], ...whole?.stand, place: NEW[id].home }, at = SCENES[w.place], sk = sheets[id], wait = `art/new/${id}.webp`, [bx, by, bh] = w.blow, size = whole?.size || sk.size, bsize = whole?.strike.size || sk.blow || sk.size;
     // `lifted`: his paints as the night has them, which is how cut_whole.py painted his figure for the map (dye.js repaints the map's sheet from them, as it does the four masters')
     if (whole) { const night = whole.paints.night; addFoe(id, { ...whole.dye, lifted: whole.dye.role.map((r, k) => night[r] || (r === 'white' ? '#fffef8' : whole.dye.raw[k])) }, whole.faces); addPaints(id, (g, n) => ({ ...whole.paints[n], ...whole.grounds?.(g) })); }
-    lendTheme(id, w.place); lendVoice(id, w.place);      // till he has a theme and a voice of his own, his home's master's
+    lendTheme(id, w.place); lendVoice(id, w.place);      // till he has a theme and a voice of his own, his home's master's (all nine have both since 2026-12-24: bossthemes.js, foethemes.js, cries.js; whoever comes next borrows)
     SCENES[id] = framed(id, { name: SAYS[id][0], place: w.place, pal: at.pal, ground: at.ground, up: at.up,
       strike: { cel: whole?.strike.cel || (sk.blow ? `art/new/${id}-blow.webp` : wait), box: [bx, by, bh * bsize[0] / bsize[1], bh], at: w.at },
       foe: { cels: whole?.cels || [wait, wait], h: w.h, dx: w.step[0] * FAR.foe, dy: w.step[1] * FAR.foe, hit: w.hit, lunge: w.lunge, size, feet: w.feet, face: w.face, chest: w.chest,
@@ -78,6 +78,7 @@ if (NEW_ON) {
     SCENES[id].late = !AT_ONCE;
   }
   relift(Object.fromEntries(Object.keys(WHOLE).map((id) => [id, SCENES[id]])));
+  behind(BOSSES);      // the map says of a big one only that he is the master of its door: the music learns here which
 }
 
 // ---------- the map's side (../cel-walk/walk.js) ----------

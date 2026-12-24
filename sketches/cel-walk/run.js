@@ -24,7 +24,7 @@ export function makeGrass(things) {
   };
 }
 
-// A thing tapped in its pocket on the map flies out of it (the owner, 2026-12-24: «когда по камням или черепкам на карте нажимаешь, то надо, чтобы ты их выкидывал»). It harms nobody. guess: the numbers
+// A thing tapped in its pocket on the map flies out of it (the owner, 2026-12-24: «когда по камням или черепкам на карте нажимаешь, то надо, чтобы ты их выкидывал»). It harms nobody; what it does to a foe who is near: senses.js. guess: the numbers
 export const FLING = { far: 2.2, lead: 0.4, apart: 0.9, hop: 0.55, most: 12 };      // m ahead of him; the seconds it is in the air, for he may be walking; how far from whatever else lies there, m; how far it still hops from where it came down, m; so many of them lie on a map at once
 // Where it comes to rest and where it first comes down (`first`): ahead of him, else as near to that way as there is free ground he can walk to, else at his feet. `hero`: x, z, facing, `pace` (0 when he stands); `taken`: what lies or stands there already
 export function flingTo(world, hero, taken) {
