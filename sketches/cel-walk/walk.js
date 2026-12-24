@@ -29,11 +29,11 @@ import { dyeWords, makeWord } from '../clay-battle/letters.js';
 import { makeFallen } from '../clay-battle/fallen.js';
 import { makeSounds } from '../clay-battle/sounds.js';
 import { makeMusic } from '../clay-battle/music.js';
-import { FOES as FIGHTERS, FULL, KINDS, START, THINGS, deal } from '../clay-battle/rules.js';
+import { FULL, KINDS, START, THINGS, deal } from '../clay-battle/rules.js';
 import { stream } from '../../core/rng.js';
 import { makeShove } from '../clay-battle/shove.js';
 import { makeWon, posters } from '../clay-battle/won.js';
-import { HEADLINES, HURRY, MAPS, QUICK, SHOTS, clockFace, makeRun } from './run.js';
+import { HEADLINES, HURRY, MAPS, QUICK, SHOTS, clockFace, makeGrass, makeRun } from './run.js';
 import { GRID, emptyPlace, makePhoto, pile } from './photo.js';
 import { makeHand, makeSaved, makeStarts } from './saved.js';
 import { makeMenu } from './menu.js';
@@ -43,7 +43,7 @@ import { TOP as OFFER, makePick } from './pick.js';
 import { makeBack } from './back.js';
 import { makeJuice } from './juice.js';
 import { makeTouch } from './touch.js';
-import { makeCarry } from './carry.js';
+import { makeCarry, roam } from './carry.js';
 import { SAYS as OUT_SAYS, makeGate } from './gate.js';
 import { ICON, even, makeHealth } from './column.js';
 import { typed } from './photo.js';
@@ -68,7 +68,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuff
 const texture = async (f, wrap) => { const t = await dye(await askPicture(here(f)), f); t.flipY = false; t.anisotropy = 4; if (wrap) t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; return t; };
 
 // ---------- the land and those who walk it ----------
-let run = makeRun(Number(Q.get('seed') || 30)), land, world, T, things, camps, state, ground, leaves, lamps, clock, plot;
+let run = makeRun(Number(Q.get('seed') || 30)), land, world, T, things, camps, state, ground, leaves, lamps, clock, plot, grass;
 const [atlas, sheet, propsMap, heroMap, foesMap, groundMap, tv] = await Promise.all([askData(here('atlas.json')), askData(here('sleuth.json')), texture('art/props.webp'), texture('art/sleuth.webp'), texture('art/foes.webp'), texture('art/ground.webp', 1), makeTv()]);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(CAM.fov, W / H, 0.5, 90); scene.background = shared.fogInk.value;
 const actor = makeHero(scene, { drawings: heroMap, sheet, big: F.him }), foes = makeCards(scene, foesMap, atlas.foes.size, atlas.foes.cells, 4), inGrass = clayColours(PALETTES.night.ui);
@@ -135,32 +135,33 @@ const signs = makeSigns(ui, { free: F.free, under: () => (ROGUE ? armed.bottom()
 // the things in the grass, under the same lamp
 { const key = new THREE.DirectionalLight('#ffffff', 2.4), fill = new THREE.DirectionalLight('#8888ff', 1.2); key.position.set(0.5, 1, 0.8); fill.position.set(-1, 0.4, -0.6); scene.add(key, fill, new THREE.AmbientLight('#ffffff', 1)); }
 const spots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0b0c1c', transparent: true, opacity: 0.55, depthWrite: false }), 24); spots.frustumCulled = false; spots.renderOrder = -4; scene.add(spots);
-const lay = (t) => { t.g = makeThing(t.kind, inGrass); t.big = (t.kind === 'stone' ? 0.66 : 0.8) / 52; plot.add(t.g); return t; };
+const lay = (t) => { t.g = makeThing(t.kind, inGrass); t.big = (t.kind === 'stone' ? 0.66 : 0.8) / 52; t.up = 1; plot.add(t.g); return t; };
+// it lies there again after a while (run.js RETURN): it jumps up out of the grass in five drawings, `up` from 0 to 1
+const sprout = (t) => { t.up = calm ? 1 : 0; plot.add(t.g); }, RISE = [0.3, 0.8, 1.22, 0.94, 1], risen = (t, dt) => { t.up = Math.min(1, t.up + dt / 0.42); return RISE[Math.floor(t.up * 4)]; };
 // under the numbers and under his pockets a thing on the ground draws itself in: there it was read as one of them («Things lying on the ground read as part of the interface», the critic, 2026-12-17)
 // and beside the column of trinkets under his heart (kit.js), as far as it goes: a stone by the shoes was read as a fifth trinket
 const clearOf = (x, y) => { const col = ROGUE ? Math.max((y - armed.bottom() - 12) / 34, (x - kit.right - 24) / 34) : 1; return Math.max(0.001, Math.min(1, (y - 150) / 34, (F.foot[1] + 62 - y) / 34, col)); };
 
-// CARRY IT OUT, the rule of a map (carry.js: the rules and every number; gate.js: the door): the game's own since 2026-12-24, on the owner's «да, сделай дверь основной». `?carry=0`: the game before it, where all three pictures are a must and nobody wakes.
-// The first picture wakes the map: the foes run to their posts, one at the door, one at each picture that is left; he may turn back to the door at any moment; only a picture carried out of it counts; each one is a weak spot of the last foe.
+// THE DOOR, the rule of a map (carry.js: the rules and every number; gate.js: the door): the game's own since 2026-12-24, on the owner's «да, сделай дверь основной». `?carry=0`: the game before it, where nobody wakes and there is no door.
+// The first picture wakes the map: a foe runs to each of the two that are left. With all three the door opens, and behind it stands the master of the map (rules.js MASTER). He is beaten, the evidence is looked at, the next map comes.
 const OUT = Q.get('carry') !== '0', SHOUT = [28, 338, 365, 314], TOLD = 7, door = OUT ? makeGate({ scene, over, inks: inGrass, small: inHand, calm }) : null;
-const fled = OUT && makeWord(over, 'Got Out!', { ...line(LOW), cap: SIZE.word, each: 55, order: 420 }), woken = OUT && makeWord(over, 'Busted!!', { ...line(SHOUT), cap: SIZE.word, burst: 2.2, each: 70, order: 400 });
-// a map is laid: his hands are empty, the door stands, its drop rides the edge; the run goes on by «he is out of the door» and not by «all three» (run.js `full`)
-function carryLaid() { const haul = run.haul ??= makeCarry(MAPS.length); haul.enter(run.n); run.full = () => haul.gone; door.lay(world, camps); door.hush(); woken.hide(); signs.add(door.sign(() => haul.held.length > 0, carryGo)); }
-// a picture is in its slot: if it is the one that wakes the map, the word, the foes' cry, and what to do about it typed under the pictures
+const woken = OUT && makeWord(over, 'Busted!!', { ...line(SHOUT), cap: SIZE.word, burst: 2.2, each: 70, order: 400 });
+// a map is laid: his hands are empty, its master is behind the door, which stands shut; the run goes on by «he is out of the door» and not by «all three» (run.js `full`)
+function carryLaid() { const haul = run.haul ??= makeCarry(MAPS.length); haul.enter(run.n); run.full = () => haul.gone; state.enemies = roam(state.enemies, camps, run.base()); door.lay(world, camps); door.hush(); woken.hide(); signs.add(door.sign(haul.full, carryGo)); }
+// a picture is in its slot: what is left to do is typed under the pictures; and if it is the one that wakes the map, the word and the foes' cry
 function carryStored() {
-  const hidden = kitRules().hidden, was = run.haul.awake(hidden); run.haul.take(photo.k); if (was || !run.haul.awake(hidden)) return;
-  run.haul.wake(state, world, T, hidden ? land.hear : 0); woken.start(); sounds.play('foe'); show(['foe-mad', 900], ['me-scared', 900], ['me']); later.push({ s: 1.5, f: () => woken.stop() }, { s: 2, f: () => woken.hide() }, { s: TOLD, f: () => { if (door.note?.kind === 'wake') door.hush(); } }); door.tell(OUT_SAYS.wake, [flip(F.slots[0] + 18), F.slots[1] + 58], LEFTY ? -1 : 1, 'wake');
+  const hidden = kitRules().hidden, was = run.haul.awake(hidden); run.haul.take(photo.k); door.tell(OUT_SAYS.left[run.haul.left()], [flip(F.slots[0] + 18), F.slots[1] + 58], LEFTY ? -1 : 1, 'left'); const { note } = door; later.push({ s: TOLD, f: () => { if (door.note === note) door.hush(); } });
+  if (was || !run.haul.awake(hidden)) return;
+  run.haul.wake(state, world, T, hidden ? land.hear : 0); woken.start(); sounds.play('foe'); show(['foe-mad', 900], ['me-scared', 900], ['me']); later.push({ s: 1.5, f: () => woken.stop() }, { s: 2, f: () => woken.hide() });
 }
 // the door is pressed, in the grass or on its drop at the edge: he walks to it from wherever he is
 function carryGo() { if (mode !== 'walk') return back(); run.going = true; still = 0; want = door.at; commands.push({ type: 'tapGround', x: world.start.x, z: world.start.z }); }
-// he is at the door, having pressed it: what he holds counts, and the map is behind him
-function carryOut() { want = null; run.haul.leave(); door.hush(); sounds.play('card'); finish(); }
-// the word over the evidence, and the sum typed under it: how many are out, and what that left of the last foe
-function carryCheer() { const { tough, weak } = run.haul.last(), full = FIGHTERS.set.hp + tough; door.tell(OUT_SAYS.sum(run.haul.count(), MAPS.length * SHOTS, Math.max(1, full - weak)), [W / 2, 660], 0, 'sum'); return run.shots[run.n].every(Boolean) ? DONE[run.n] : fled; }
+// he is at the open door, having pressed it: its master waits behind it
+function carryOut() { want = null; door.hush(); sounds.play('card'); return master(); }
 // every frame: the words; a picture not yet carried out is loose in its slot; what is typed goes with its moment
 function carryHands(dt, beat) {
   woken.frame(dt, beat, calm ? 0 : 2); door.notes(dt); if (!calm && mode === 'walk') slots.forEach((q, k) => { if (run.haul.held.includes(k)) q.g.rotation.z += Math.sin(time * 5.2 + k * 1.9) * 0.075; });
-  const kind = door.note?.kind; if ((kind === 'sum' && !sheetOf && mode !== 'snow') || (kind === 'wake' && (mode !== 'walk' || !run.haul.held.length))) door.hush();
+  if (door.note && (mode !== 'walk' || !run.haul.held.length)) door.hush();
 }
 
 // A map is laid: the land, its things, its foes, the time for it. The old one is taken up with everything that stood on it.
@@ -170,7 +171,7 @@ function settle(again) {
   plot = new THREE.Group(); scene.add(plot); land = makeLand(run.seedOf(run.n), run.base()); dealer = stream(run.seedOf(run.n), 'deal'); ({ world, T, things, camps } = land); wake.stride = T.hero.speed; state = makeState(world, null, T); clock = makeClock('puppet', T);
   state.enemies.forEach((e) => { e.place = camps.find((c) => c.id === e.camp).place; }); ground = makeGround(land, groundMap, shared); plot.add(ground.mesh);
   const props = makeCards(plot, propsMap, atlas.props.size, atlas.props.cells, land.cards.length); for (const c of land.cards) props.add({ ...c, shadow: c.shadow ?? 1 });
-  leaves = makeLeaves(world, plot); if (place) leaves.flat(PLACES[place].grass); things.forEach(lay); lamps = world.crystals.map((c) => { const g = makeThing('crystal', inGrass); g.scale.setScalar(1.35 / 52); plot.add(g); return { c, g }; }); signs.set(world.crystals.map((c) => ({ c, place: land.placeOf(c.x, c.z) })));
+  leaves = makeLeaves(world, plot); if (place) leaves.flat(PLACES[place].grass); things.forEach(lay); grass = makeGrass(things); lamps = world.crystals.map((c) => { const g = makeThing('crystal', inGrass); g.scale.setScalar(1.35 / 52); plot.add(g); return { c, g }; }); signs.set(world.crystals.map((c) => ({ c, place: land.placeOf(c.x, c.z) })));
   if (again) run.again(); else { run.open(world, T.hero.speed); bagWas = [...bag]; hpWas = hp; } shoes(); for (const q of slots) { if (q.photo) q.g.remove(q.photo.g); q.photo = null; } for (const f of flights) ui.root.remove(f.g); commands.length = flights.length = later.length = 0; want = near = prize = null; bend = acc = 0; actor.forget();
   if (again) { arm(armsWas.gun); lying = armsWas.lying; putDown(); } else lying = null;      // a new map gets its weapon at the gate, when it is known what he wears
   yaw = yawTo = Math.PI * 0.25; focus.set(state.hero.x, 0, state.hero.z);
@@ -233,7 +234,7 @@ let mode = 'walk', want = null, bend = 0, acc = 0, turned = false, near = null; 
 const setHp = (v) => { hp = Math.max(0, Math.min(FULL, v)); ui.setHp(hp); health.set(hp); hpJump = 1; };
 function pick(t) {
   bend = 0.44; want = null; state.hero.path = []; const dx = t.x - state.hero.x, dz = t.z - state.hero.z; if (Math.hypot(dx, dz) > 0.05) { state.hero.facing = Math.atan2(dx, dz); }
-  later.push({ s: 0.22, f() { things.splice(things.indexOf(t), 1); scene.remove(t.g); const p = pocket(t.kind), g = makeThing(t.kind, inHand); ui.root.add(g); sounds.play('pick', t.kind); flights.push({ g, from: project(t.x, 0.2, t.z), to: dentAt(pockets.indexOf(p)), t: 0, done() { ui.root.remove(g); if (bag.filter((k) => k === t.kind).length < 9) carry([...bag, t.kind]); p.hop = 1; } }); show(['me-fire', 500], ['me']); } });
+  later.push({ s: 0.22, f() { if (!grass.take(t)) return; plot.remove(t.g); const p = pocket(t.kind), g = makeThing(t.kind, inHand); ui.root.add(g); sounds.play('pick', t.kind); flights.push({ g, from: project(t.x, 0.2, t.z), to: dentAt(pockets.indexOf(p)), t: 0, done() { ui.root.remove(g); if (bag.filter((k) => k === t.kind).length < 9) carry([...bag, t.kind]); p.hop = 1; } }); show(['me-fire', 500], ['me']); } });
 }
 // He takes the weapon that lies there, and the one he had lies in its place (armed.js)
 function swapGun() {
@@ -269,8 +270,9 @@ function stored() {
 // all three: the evidence on the open sky, and the next map. After the last one the nine straighten themselves, go blank and come out again as one
 // portrait: the set that hung in the corner all the time. Then it is his turn (boss).
 let sheetOf = null;
-async function finish() {
-  mode = 'snow'; run.going = false; await wait(300); sounds.play('static'); await blizzard(0, 1); await openSky(run.base()); sheetOf = { list: openAlbum(), t: 0, turn: Infinity }; banner.start(); mode = 'album'; album.tapped = false; dyeWords(PALETTES[PLACES[run.base()].pal]); blizzard(1, 0); await wait(1300); sounds.play('done'); cheer = OUT ? carryCheer() : DONE[run.n]; cheer.start();
+// `from`: how much of the screen snows already
+async function finish(from = 0) {
+  mode = 'snow'; run.going = false; if (!from) { await wait(300); sounds.play('static'); } await blizzard(from, 1); await openSky(run.base()); sheetOf = { list: openAlbum(), t: 0, turn: Infinity }; banner.start(); mode = 'album'; album.tapped = false; dyeWords(PALETTES[PLACES[run.base()].pal]); blizzard(1, 0); await wait(1300); sounds.play('done'); cheer = DONE[run.n]; cheer.start();
   const linger = async (n) => { for (let k = 0; k < n && !album.tapped; k++) await wait(60); album.tapped = false; };      // a press that came while the photographs were still falling counts
   await linger(run.last() ? 36 : 80);
   if (run.last()) { cheer.hide(); cheer = null; sheetOf.turn = sheetOf.t; sounds.play('photo'); await wait(4300); sounds.play('crit'); cheer = DONE[3]; cheer.start(); await linger(60); } mode = 'snow'; sounds.play('static'); await blizzard(0, 1); album.visible = false; sheetOf = null; banner.hide(); cheer.hide(); cheer = null; dyeWords(pal); if (run.last()) return void lastPick();
@@ -279,7 +281,7 @@ async function finish() {
 // the pick before the last fight, and the fight
 async function lastPick() { if (ROGUE && worn.length < PICKS) { show(['me']); aim(0); await blizzard(1, 0); await pickTrinket(); mode = 'snow'; sounds.play('static'); await blizzard(0, 1); } bagWas = [...bag]; return boss(); }
 // the last fight is his with all his health; lost, it begins again with what he had; won, the case is closed and the first page comes
-async function boss() { await fightReady(); setHp(FULL); carry([...bagWas]); against = 'set'; mode = 'fight'; guest.contentWindow.postMessage({ foe: 'set', hp, things: dealt(), map: run.n, kit: worn, gun, spent: used, ...(OUT ? run.haul.last() : {}) }, location.origin); guest.classList.add('on'); guest.focus(); }
+async function boss() { await fightReady(); setHp(FULL); carry([...bagWas]); against = 'set'; mode = 'fight'; guest.contentWindow.postMessage({ foe: 'set', hp, things: dealt(), map: run.n, kit: worn, gun, spent: used }, location.origin); guest.classList.add('on'); guest.focus(); }
 async function ending() {
   mode = 'snow'; const shown = won.show(clockFace(run.spent), sounds.play); await blizzard(1, 0); const next = await shown; sounds.play('static'); await blizzard(0, 1); won.hide(); dyeWords(pal); if (next === 'again') return void newRun(1); await firstPage();
 }
@@ -303,13 +305,13 @@ async function backToPlay() {
 }
 // Out of the run, to the first page: Quit Run in Settings, asked twice (menu.js). What he photographed stays in the gallery. A fight that was going on is taken off the screen with its page, and read anew for the next one.
 async function quit() { const { from } = away; away = null; kitPick.hide(); if (from === 'fight') { ready = false; guest.contentWindow.location.reload(); } state.enemies = []; state.battle = null; near = against = null; await toPage('menu'); }
-// what he had not finished when the page was read anew: the last fight, which begins again, or a pick, at the gate of a map or before the last fight. The same three come, for they are drawn from the map's own number.
-const owing = () => (away?.from === 'fight' && against === 'set' ? 'boss' : away?.from !== 'pick' ? away?.owed || '' : run.last() && run.full() ? 'last' : 'gate'), owed = (which) => (which === 'boss' ? boss() : which === 'last' ? lastPick() : pickTrinket());
+// what he had not finished when the page was read anew: the last fight or the one behind the door, which begins again, or a pick, at the gate of a map or before the last fight. The same three come, for they are drawn from the map's own number.
+const owing = () => (away?.from === 'fight' && against === 'set' ? 'boss' : away?.from === 'fight' && against === 'master' ? 'master' : away?.from !== 'pick' ? away?.owed || '' : run.last() && run.full() ? 'last' : 'gate'), owed = (which) => (which === 'boss' ? boss() : which === 'master' ? master() : which === 'last' ? lastPick() : pickTrinket());
 const keep = () => sessionStorage.setItem(KEPT, JSON.stringify({ seed: run.seed, luck: run.luck, n: run.n, shots: run.shots, spent: run.spent, left: run.left, entry: run.entry, bag, hp, bagWas, hpWas, begun, worn, gated, used, gun, lying, laid, armsWas, owed: owing() }));
 async function resume(d, settings) {
   run = makeRun(d.seed, d.luck); Object.assign(run, { n: d.n, shots: d.shots, spent: d.spent }); begun = d.begun; worn = d.worn || []; gated = d.gated ?? -1; used = d.used || []; kit.set(worn); order = shuffle(); laid = d.laid || []; await menu.to(''); dyeWords(pal); carry([...d.bag]); setHp(d.hp); settle();
   Object.assign(run, { left: d.left, entry: d.entry }); bagWas = d.bagWas; hpWas = d.hpWas; arm(d.gun || FIRST_GUN); lying = d.lying || null; armsWas = d.armsWas || { gun, lying }; putDown(); place = ''; enterPlace(land.placeOf(state.hero.x, state.hero.z)); show(['me']); mode = 'walk'; aim(0);
-  if (OUT) { run.haul.restore(run.shots, run.n, ['last', 'boss'].includes(d.owed)); if (!run.haul.gone) run.shots[run.n].fill(false); }      // «carry it out»: what he held when the page was read anew is not carried out
+  if (OUT) { run.haul.restore(run.shots, run.n, d.owed === 'boss' ? 'last' : d.owed); if (!run.haul.gone && !run.haul.full()) run.shots[run.n].fill(false); }      // what he held when the page was read anew is not carried out, but the fight behind the door keeps it
   if (settings) { away = { from: 'walk', going: false, owed: d.owed }; dyeWords(PALETTES.night); await menu.to('settings', true); mode = 'settings'; } await blizzard(1, 0); if (d.owed && !settings) owed(d.owed);
 }
 async function firstPage() { near = null; state.enemies = []; dyeWords(PALETTES.night); await menu.to('menu'); mode = 'menu'; await blizzard(1, 0); }
@@ -330,15 +332,18 @@ const guest = document.createElement('iframe'); guest.title = 'The fight'; guest
 async function blizzard(from, to) { if (calm) { crt.snow.value = to; await wait(120); return; } for (let k = 0; k <= 4; k++) { crt.t.value = Math.random() * 90; crt.snow.value = from + (to - from) * k / 4; await wait(40); } crt.snow.value = to > 0.5 ? 1 : 0; }      // a fifth of a second each way; a third until 2026-12-20
 // It snows until the fight's page is there. One picture of its sixty lost on the way, and it never came: after 20 s it is asked for again
 async function fightReady() { loadGuest(); for (let n = 1; !ready; n++) { crt.t.value = Math.random() * 90; await wait(60); if (n % 333 === 0) guest.contentWindow.location.reload(); } }
-async function caught(e) {
-  mode = 'snow'; want = null; against = e; loadGuest(); show(['foe-mad', 900]); sounds.play('static'); await blizzard(0, 1); await fightReady();
-  mode = 'fight'; guest.contentWindow.postMessage({ foe: e.place, hp, things: dealt(), map: run.n, kit: worn, gun, spent: used, sneak: !e.chasing }, location.origin); guest.classList.add('on'); guest.focus();
+async function meet(e, place, more) {
+  mode = 'snow'; want = null; against = e; tv.who = SCENES[place].foe.faces; loadGuest(); show(['foe-mad', 900]); sounds.play('static'); await blizzard(0, 1); await fightReady();
+  mode = 'fight'; guest.contentWindow.postMessage({ foe: place, hp, things: dealt(), map: run.n, kit: worn, gun, spent: used, ...more }, location.origin); guest.classList.add('on'); guest.focus();
 }
+// a foe of the map, and the master behind its door: he is fought with the health there is, and lost to him the run is over, as with any foe of the map
+const caught = (e) => meet(e, e.place, { sneak: !e.chasing }), master = () => meet('master', run.base(), { master: true });
 addEventListener('message', async (m) => {
   if (m.source !== guest.contentWindow || m.origin !== location.origin) return; const d = m.data; if (d.fight === 'ready') { ready = true; return; } if (mode !== 'fight') return; if (d.fight === 'settings') return void settingsFrom('fight');
   if (d.spent) used = d.spent; if (against === 'set') { guest.classList.remove('on'); last = performance.now(); if (d.fight === 'won') return void ending(); return void boss(); }
   if (d.fight === 'lost') { guest.classList.remove('on'); last = performance.now(); crt.snow.value = 1; return void newRun(1); }      // Play Again was pressed (fallen.js): a new run; what he has found stays in the gallery
   const e = against; carry([...aside, ...d.things]); aside = []; used = d.spent || used; state.battle = null; state.mode = 'map'; state.goal = null; state.hero.path = []; commands.length = 0;
+  if (e === 'master') { setHp(FULL); if (d.time) run.left += d.time; near = null; run.haul.leave(); guest.classList.remove('on'); last = performance.now(); crt.snow.value = 1; return void finish(1); }      // the evidence is out: the album, and the next map, which he begins with all his health
   state.enemies = state.enemies.filter((q) => q !== e); setHp(d.hp); near = null; show(['me-proud', 900], ['me']); later.push({ s: 0.5, f: () => mends(kitRules().mend, 'mend') }); if (d.taken) { const p = pocket(d.taken); later.push({ s: 0.4, f() { p.hop = 1; sounds.play('pick', d.taken); } }); }      // what he took of him is in the pocket (rules.js, spoils)
   if (d.time) { run.left += d.time; later.push({ s: 0.5, f() { clockJump = 2; sounds.play('time'); } }); }
   guest.classList.remove('on'); last = performance.now(); mode = 'walk'; aim(0); await blizzard(1, 0);
@@ -367,7 +372,7 @@ function pressable() {
   for (const t of things) { const at = raw(t.x, t.g.position.y, t.z), r = 26 * t.big * metre(t.x, t.z); if (clearOf(...at) > 0.35) put(t, at, [r, r], 18, () => { want = t; commands.push({ type: 'tapGround', x: t.x, z: t.z }); }); }
   if (prize) { const at = raw(prize.x, prize.up, prize.z), r = prize.wide * 0.45 * metre(prize.x, prize.z); if (clearOf(...at) > 0.35) put(prize, at, [r, r], 14, () => { want = prize; commands.push({ type: 'tapGround', x: prize.x, z: prize.z }); }); }
   for (const { c, g } of lamps) if (g.visible) { const m = metre(c.x, c.z); put(c, raw(c.x, g.position.y, c.z), [0.5 * m, 0.7 * m], 14, () => commands.push({ type: 'tapCrystal', id: c.id })); }
-  if (OUT && run.haul.held.length) { const [x, low] = raw(door.at.x, 0, door.at.z), [, top] = raw(door.at.x, door.tall, door.at.z), h = (low - top) / 2; put(door.at, [x, low - h], [0.8 * metre(door.at.x, door.at.z), h], 10, carryGo); }      // «carry it out»: the door, once he has something to carry
+  if (OUT && run.haul.full()) { const [x, low] = raw(door.at.x, 0, door.at.z), [, top] = raw(door.at.x, door.tall, door.at.z), h = (low - top) / 2; put(door.at, [x, low - h], [0.8 * metre(door.at.x, door.at.z), h], 10, carryGo); }      // the door, once he has all three
   for (const f of state.enemies) { const [x, low] = project(f.x, 0, f.z), [, top] = project(f.x, FOES[f.place], f.z), h = (low - top) / 2; put(f, [x, low - h], [h * 0.72, h], 6, () => commands.push({ type: 'tapEnemy', id: f.id })); }
   return list;
 }
@@ -386,6 +391,7 @@ function rules(dt) {
   for (const l of [...later]) if ((l.s -= dt) <= 0) { later.splice(later.indexOf(l), 1); l.f(); }
   if (mode !== 'walk') { acc = 0; if (mode === 'photo' && !photo.again) step(state, world, commands.splice(0), STEP, T); return; }
   const t = run.tick(dt); if (t === 'over') return void timeOut(); if (t === 'second' && run.left <= HURRY) { sounds.play('tick'); if (Math.ceil(run.left) === HURRY) show(['me']); }
+  if (run.going) grass.tick(dt).forEach(sprout);
   if (land.stroll && run.going && state.hero.moving && (strolled += dt) >= land.stroll) { strolled = 0; mends(1, 'stroll'); }
   if (wake.left > 0 && run.going) { wake.left -= dt; if (wake.left <= 0) { brew(0); sounds.play('cold'); } }
   acc += dt; while (acc >= STEP && mode === 'walk') {
@@ -426,10 +432,10 @@ function people(dt, alpha) {
 
   // the clay in the grass: it hops now and then, so that it is seen; the crystals hang and turn
   let n = 0; const spot = (x, z, s) => { spots.setMatrixAt(n++, m4.makeScale(s, 1, s * 0.8).setPosition(x, 0.015, z)); };
-  for (const t of things) { const b = clock.world * 1.6 + t.phase, hop = Math.max(0, Math.sin(b) - 0.75) * 1.1, seen = clearOf(...project(t.x, 0.26, t.z)); const g = touch.give(t); t.g.scale.setScalar(t.big * seen * (1 - 0.26 * g)); t.g.position.set(t.x, 0.26 + hop * (1 - Math.max(0, g)), t.z); t.g.rotation.set(-0.5, yaw + Math.sin(clock.world * 0.9 + t.phase) * 0.5, 0.12, 'YXZ'); spot(t.x, t.z, (0.36 - hop * 0.3) * seen); }
+  for (const t of things) { const b = clock.world * 1.6 + t.phase, hop = Math.max(0, Math.sin(b) - 0.75) * 1.1, seen = clearOf(...project(t.x, 0.26, t.z)); const g = touch.give(t); const rise = risen(t, dt); t.g.scale.setScalar(t.big * rise * seen * (1 - 0.26 * g)); t.g.position.set(t.x, 0.26 + hop * (1 - Math.max(0, g)), t.z); t.g.rotation.set(-0.5, yaw + Math.sin(clock.world * 0.9 + t.phase) * 0.5, 0.12, 'YXZ'); spot(t.x, t.z, (0.36 - hop * 0.3) * rise * seen); }
   if (prize) { const seen = clearOf(...project(prize.x, prize.up, prize.z)), hop = prize.frame(dt, clock.world, camera, seen, touch.give(prize)); spot(prize.x, prize.z, (0.52 - hop * 0.3) * seen); }
   lamps.forEach(({ c, g }, k) => { g.position.set(c.x, 1.75 + Math.sin(clock.world * 1.6 + c.x) * 0.12, c.z); const p = touch.give(c); g.rotation.y = clock.world * 0.9; g.scale.setScalar(1.35 / 52 * (1 - 0.18 * p)); ground.uniforms.gems.value[k].set(c.x, c.z, g.visible ? 1.35 + Math.sin(clock.world * 1.6) * 0.08 + p * 0.45 : 0); }); spots.count = n; spots.instanceMatrix.needsUpdate = true;
-  if (OUT) door.frame(dt, { held: run.haul.held.length > 0, yaw, time: clock.world, give: touch.give(door.at), gem: ground.uniforms.gems.value[3] });
+  if (OUT) door.frame(dt, { open: run.haul.full(), yaw, time: clock.world, give: touch.give(door.at), gem: ground.uniforms.gems.value[3] });
   if (mark) mark.age = Math.min(0.14, mark.age + dt); if (state.marker !== marked) { marked = state.marker; if (marked && mark) marked.at -= mark.age; mark = null; } else if (mark && !touch.down && !commands.length) mark = null;      // one ring: it begins under the finger, waits there, and the walk goes on with it
   const m = mark || state.marker; ground.uniforms.mark.value.set(m ? m.x : 0, m ? m.z : 0, m ? m.age ?? state.t - m.at : 9, m && m.ok !== false ? 1 : 0); leaves({ x: focus.x + fwd.x * 3, z: focus.z + fwd.z * 3 }, clock.world, clock.wind, clock.gust);
 }
@@ -473,10 +479,10 @@ function draw() {
 // ---------- on a computer: the places and the three looks beside the phone ----------
 const go = (p) => { const c = camps.find((q) => q.place === p), t = world.start, l = Math.hypot(c.x - t.x, c.z - t.z), k = Math.max(0, 1 - 6.2 / l), q = { x: t.x + (c.x - t.x) * k, z: t.z + (c.z - t.z) * k }; Object.assign(state.hero, { ...q, px: q.x, pz: q.z, path: [], facing: Math.atan2(c.x - q.x, c.z - q.z) }); focus.set(q.x, 0, q.z); yawTo = yaw = Math.round(Math.atan2(q.x - c.x, q.z - c.z) / (Math.PI / 4)) * (Math.PI / 4); };
 function effect(k) { look.fx = k; crt.use(k); document.querySelectorAll('.lab button').forEach((b) => { if (crt.FX[b.dataset.k]) b.classList.toggle('on', b.dataset.k === k); }); }
-// a page by itself, without walking there: ?at=gallery (with all nine), ?at=nine, ?at=boss, ?at=end
-const LATER = { async gallery() { await toPage('gallery'); }, async settings() { await toPage('settings'); }, all() { run.n = MAPS.length - 1; run.shots.forEach((s) => s.fill(true)); if (OUT) run.haul.restore(run.shots, run.n, true); }, nine() { this.all(); finish(); }, boss() { this.all(); mode = 'snow'; crt.snow.value = 1; boss(); }, end() { run.spent ||= 272; ending(); } };
-if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const p of NAMES) b(p, { garden: 'THE GARDEN', gate: 'THE GRAVEYARD', clocks: 'THE CLOCKS', hollow: 'THE HOLLOW' }[p], () => { if (mode === 'walk') go(p); }); lab.append(document.createElement('hr')); for (const [k, t] of [['nine', 'ALL NINE PICTURES'], ['boss', 'THE LAST FIGHT'], ['end', 'THE GAME IS WON']]) b(k, t, () => { if (mode === 'walk') LATER[k](); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => effect(k)); switches(lab, [posters]); document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i); }
+// a page by itself, without walking there: ?at=gallery (with all nine), ?at=nine, ?at=boss, ?at=end, ?at=master (&n=2: behind the door of the second map)
+const LATER = { async gallery() { await toPage('gallery'); }, async settings() { await toPage('settings'); }, all() { run.n = MAPS.length - 1; run.shots.forEach((s) => s.fill(true)); if (OUT) run.haul.restore(run.shots, run.n, 'last'); }, master() { run.n = Math.min(MAPS.length, Math.max(1, Number(Q.get('n')) || 1)) - 1; settle(); run.shots.forEach((s, n) => s.fill(n <= run.n)); run.haul.restore(run.shots, run.n, 'master'); mode = 'snow'; crt.snow.value = 1; master(); }, nine() { this.all(); finish(); }, boss() { this.all(); mode = 'snow'; crt.snow.value = 1; boss(); }, end() { run.spent ||= 272; ending(); } };
+if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const p of NAMES) b(p, { garden: 'THE GARDEN', gate: 'THE GRAVEYARD', clocks: 'THE CLOCKS', hollow: 'THE HOLLOW' }[p], () => { if (mode === 'walk') go(p); }); lab.append(document.createElement('hr')); for (const [k, t] of [['nine', 'ALL NINE PICTURES'], ['master', 'BEHIND THE DOOR'], ['boss', 'THE LAST FIGHT'], ['end', 'THE GAME IS WON']]) b(k, t, () => { if (mode === 'walk') LATER[k](); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => effect(k)); switches(lab, [posters]); document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i); }
 effect(chosenFx(Q.get('fx'))); if (PLACES[Q.get('at')]) go(Q.get('at')); const kept = sessionStorage.getItem(KEPT); if (kept) { sessionStorage.removeItem(KEPT); const hash = location.hash; history.replaceState(null, '', location.pathname + location.search); await resume(JSON.parse(kept), hash === '#settings'); } else if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); await toPage('settings'); } else if (LATER[Q.get('at')]) LATER[Q.get('at')](); else if (!Q.has('at')) await firstPage(); else if (['walk', 'pick'].includes(Q.get('at'))) { people(0, 0); pickTrinket(); } crt.snow.value = 0;      // ?at=walk: straight into a run
-window.map = { armed, get gun() { return gun; }, set gun(id) { arm(id); }, get prize() { return prize; }, get lying() { return lying; }, swapGun, sounds, touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, backdrop, juice, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
+window.map = { armed, get gun() { return gun; }, set gun(id) { arm(id); }, get prize() { return prize; }, get lying() { return lying; }, swapGun, sounds, touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, backdrop, juice, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, against: () => against, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
 window.carry = OUT ? { get haul() { return run.haul; }, door, go: carryGo, out: carryOut, woken } : null; if (wide) { const n = document.createElement('button'); n.dataset.k = 'carry'; n.textContent = OUT ? 'THE DOOR: ON' : 'THE DOOR: OFF'; n.onclick = () => { const u = new URL(location.href); if (OUT) u.searchParams.set('carry', '0'); else u.searchParams.delete('carry'); location.href = u; }; document.querySelector('.lab')?.prepend(n); }
 requestAnimationFrame(frame); setTimeout(loadGuest, 2500); window.sketchReady = true; arrived(); document.querySelector('.wait')?.remove(); window.clipStep = () => {};

@@ -8,6 +8,18 @@ export const EASE = [4.6, 3.9, 3.3], SEEDS = [30, 8, 34, 6, 15, 60, 3, 10, 4];
 // what lies in the grass of a map, in the order in which places are found for it: the same on every map, so that a run can be reckoned (../clay-battle/duel.mjs)
 export const LYING = ['stone', 'coffee', 'stone', 'skull', 'clock', 'flask', 'stone', 'coffee', 'stone', 'clock', 'skull', 'stone', 'flask', 'coffee', 'clock', 'stone'];
 
+// What he picks up is gone from the grass, and lies in the same place again after so many seconds of the map's clock (the owner, 2026-12-24: «Пусть они пропадают и появляются с кулдауном каким-то, да, чтобы они
+// возобновлялись»). guess: the number. `things`: what lies on the map now; it stays one list, with what is away taken out of it.
+export const RETURN = 20;
+export function makeGrass(things) {
+  const away = [];
+  return {
+    take(t) { const k = things.indexOf(t); if (k < 0) return false; things.splice(k, 1); away.push({ t, left: RETURN }); return true; },
+    // answers with those that lie there again
+    tick(dt) { const back = []; for (const a of [...away]) if ((a.left -= dt) <= 0) { away.splice(away.indexOf(a), 1); things.push(a.t); back.push(a.t); } return back; },
+  };
+}
+
 // the shortest way through the three: its length, m, and the corners of it
 export function tour(world) {
   const c = world.crystals.map((q) => q.stand), way = (a, b) => { const r = findPath(world, a, b), points = [a, ...(r ? r.points : [b])]; let d = 0; points.forEach((p, k) => { if (k) d += Math.hypot(p.x - points[k - 1].x, p.z - points[k - 1].z); }); return { d, points }; };

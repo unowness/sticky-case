@@ -13,7 +13,10 @@ export const FOES = {
   set: { hp: 60, every: 3, blow: 6, hates: 'stone', fury: 2, last: true },       // the last one: glass; `fury`: from half his health on he strikes sooner. 56 till 2026-12-19, before the trinkets
 };
 // The same four are harder on every map of a run: health times, blow plus. Maps 2 and 3 were 1.3/+1 and 1.6/+3 till 2026-12-19: with four trinkets picked at random the average bot won 89 % of runs, so the rooms get heavier faster than the picks make him strong. Now, with four random picks: average 62 %, late 1 %, sharp 99 %; with none the average one wins 28 % (duel.mjs). With the second batch in the offer (2026-12-20) the average one wins 57 %.
-export const HARDER = [{ hp: 1, blow: 0 }, { hp: 1.6, blow: 2 }, { hp: 2.1, blow: 3 }];
+// The master of a map waits behind its door when all three pictures are found (../cel-walk/carry.js; the owner, 2026-12-24: «потом идешь в дверь, там босс уровня»): whose country the map is, map by map with so much
+// health, a stair up to the last foe's 60, and his blow so much harder than a foe's of that map. guess: the numbers, by the bots (docs/concept/crawler/players.mjs)
+export const MASTER = [{ hp: 30, blow: 1 }, { hp: 40, blow: 0 }, { hp: 45, blow: 0 }];
+export const HARDER = [{ hp: 1, blow: 0 }, { hp: 1.6, blow: 2 }, { hp: 1.9, blow: 2 }];
 // A tap is a sure shot, and now and then there is a MOMENT, a glint over the drum (sign.js), in which a tap is a critical one; holding does nothing. The owner, 2026-12-20: «максимум, что можно
 // позволить, там в центре барабана светяшку какую-нибудь или блик по барабану … нет смысла переусложнять»; the glint is his pick of sheet 1049. `gap`: after so many ms of his own free time it comes,
 // at random between the two (while he is busy it waits, so whoever hammers on the drum never meets it); `lasts`: how long it stays; `grace`: a press so soon after its end still counts. The monocle makes
@@ -61,17 +64,16 @@ export function aimed(ms, worn = []) { if (ms < SHOT.hold) return 'sure'; const 
 // The second batch says it the same way: a shot's `hip`, `silver`, `row`, `snap`, `scare` are what each of them added to `hurt`; a throw's or a drink's `ground` is how many darts the mill
 // put in; `back`, of a throw that landed or missed(), means the thing is in his hand again; the state's `countered` is what the last duck struck back, `sneaked` what the foe lost before
 // the fight began, `dazzled` how many moves later his first blow comes for the camera's flash, and `silver` the chamber of the silver dart (-1: none). `sneak`: the foe had not seen him. `rnd`: a number from 0 to 1, for the silver chamber and the colours of the roulette.
+// `master`: he is the master of the map and stands behind its door (MASTER).
 // `gun`: the weapon in his hand (guns.js). It says how many chambers there are (`holds`), what a dart takes, and its own rule: `red`, the chambers whose dart is red; `bubbles`, how many sit on the foe; `blind`, a plain tap never hits. A shot answers with what it did: `went`, how many
 // chambers the drum has gone on (it passes the empty ones), `lost`, it came to nothing, `red`, `popped`, how many bubbles burst, `burns`.
-export function makeFight(id, hp = FULL, map = 0, worn = [], spent = [], { sneak = false, rnd = Math.random, gun = FIRST_GUN, tough = 0, weak = 0 } = {}) {
+export function makeFight(id, hp = FULL, map = 0, worn = [], spent = [], { sneak = false, rnd = Math.random, gun = FIRST_GUN, master = false } = {}) {
   const g = GUNS[gun], N = g.holds, HITS = { ...SHOT, ...g.hits };
-  const w = FOES[id], h = w.last ? HARDER[0] : HARDER[Math.min(map, HARDER.length - 1)], k = rulesOf(worn), f = { ...w, hp: Math.round(w.hp * h.hp), blow: w.blow + h.blow + k.pain };
+  const w = FOES[id], h = w.last ? HARDER[0] : HARDER[Math.min(map, HARDER.length - 1)], k = rulesOf(worn), f = { ...w, hp: master ? MASTER[map].hp : Math.round(w.hp * h.hp), blow: w.blow + h.blow + (master ? MASTER[map].blow : 0) + k.pain };
   const sneaked = sneak ? Math.min(k.sneak, f.hp - 1) : 0, st = { id, hp, full0: f.hp, foe: f.hp - sneaked, blow: f.every + k.dazzle, burn: 0, time: 0, gun, holds: N, blind: !!g.lost && HITS.sure <= 0, half: Math.ceil(N / 2), full: Array(N).fill(true), red: Array(N).fill(false), bubbles: 0, top: 0, loading: 0, moves: 0, crits: 0, banes: 0, struck: 0, coined: spent.includes('coin'), gummed: false, eased: 0, saved: false, worn: [...worn], rules: k,
     row: 0, threw: 0, scared: false, countered: 0, sneaked, dazzled: k.dazzle, silver: k.silver ? Math.floor(rnd() * N) : -1 };
   const dye = (q) => { if (g.red) st.red[q] = rnd() < g.reds; }, put = (q) => { st.full[q] = true; dye(q); }; for (let q = 0; q < N; q++) dye(q);      // a dart goes in, and chance gives it its colour
   if (g.red && !st.red.some(Boolean)) st.red[Math.floor(rnd() * N)] = true;      // one fight in eleven would begin all black, and the words «red hits for 4» would name nothing he can see
-  // «Carry it out», a draft of the map (../cel-walk/carry.js): he is `tough` points tougher, less `weak`, what the evidence carried out took of him before the fight began (`weakened`); never his last point
-  if (tough || weak) { st.full0 = f.hp += tough; st.weakened = Math.min(weak, f.hp - 1 - sneaked); st.foe = f.hp - sneaked - st.weakened; }
   const hit = (v) => { st.foe = Math.max(0, st.foe - v); return v; }, twice = (kind) => (f.hates === kind ? k.hates : 1);
   // the coffee mill: so many empty chambers are full, beside what a move may load; the boomerang: this throw is one of the first of the fight
   const fill = (n) => { let m = 0; for (let c = 0; c < N && m < n; c++) { const q = (st.top + c) % N; if (!st.full[q]) { put(q); m++; } } return m; }, comes = () => st.threw++ < k.back;

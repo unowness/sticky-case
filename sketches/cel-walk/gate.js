@@ -1,6 +1,6 @@
-// The way out of a map in «carry it out» (carry.js), as it is seen.
+// The way out of a map (carry.js), as it is seen.
 // One sign for one goal, in the world and at the edge of the screen, as the crystals have it already (the library's family «Знаки на мире»: the hexagon of Deus Ex, the diamond of
-// Zero Company): a door of clay stands alone in the grass where he came in, and the same door rides the drop at the edge (signs.js). It is shut until he has a picture in his hands;
+// Zero Company): a door of clay stands alone in the grass where he came in, and the same door rides the drop at the edge (signs.js). It is shut until he has all three pictures in his hands;
 // then it stands ajar, the light of the room behind it lies on the grass in the crystals' two hard rings (land.js, `gems`), and it can be pressed.
 // What he holds is told where it lies already, in the three slots (the family «Угловой блок состояния»: Pragmata): a picture not yet carried out sways there (walk.js).
 import * as THREE from '../../vendor/three/three.module.js';
@@ -10,8 +10,8 @@ import { doorPlace } from './carry.js';
 
 const HIGH = 66, TALL = 2.7;      // the door in points of clay; so tall in the grass, m
 export const LIGHT = '#f0ead2';      // the room behind the door, and its drop at the edge: the paper's white, which no place has for its own
-// What is typed, each a guess: when the map wakes, under the pictures he holds; and over the album at the end of a map
-export const SAYS = { wake: ['Out by the door,', 'or risk one more'], sum: (n, all, hp) => [`${n} of ${all} carried out.`, `The last foe is down to ${hp}.`] };
+// What is typed under the pictures he holds, by how many are still to be found; each a guess
+export const SAYS = { left: { 2: ['Two more,', 'then the door'], 1: ['One more,', 'then the door'], 0: ['All three.', 'Out by the door'] } };
 
 // Two posts and a lintel, a leaf with two panels and a knob, the lit room behind. `userData.leaf` swings.
 export function makeDoor(inks, glow) {
@@ -32,9 +32,9 @@ export function makeGate({ scene, over, inks, small, calm }) {
     lay(world, camps) { Object.assign(at, doorPlace(world, camps)); door.position.set(at.x, 0, at.z); door.visible = true; open = 0; },
     // for signs.js: the same door, small, on a drop of its own colour; `wanted()`: whether he may leave now; `go()`: a press on the drop is a press on the door
     sign(wanted, go) { if (!icon) { icon = makeDoor(small, lit()); icon.scale.setScalar(0.4); icon.position.y = -HIGH * 0.2; icon.userData.leaf.rotation.y = -0.9; } return { c: at, icon, colour: LIGHT, lit: wanted, act: go, says: 'The way out: go to the door' }; },      // made once: every map asks for it anew
-    // `held`: has he a picture in his hands; `give`: how far a finger has pressed it in; `gem`: the ring of light on the ground that is the door's (land.js)
-    frame(dt, { held, yaw, time, give, gem }) {
-      open += ((held ? 1 : 0) - open) * (calm ? 1 : 1 - Math.exp(-dt * 7)); door.rotation.y = yaw; door.userData.leaf.rotation.y = -open * 1.1; glow.opacity = open; door.scale.setScalar(TALL / HIGH * (1 - 0.1 * give));
+    // `open`: may he leave; `give`: how far a finger has pressed it in; `gem`: the ring of light on the ground that is the door's (land.js)
+    frame(dt, { open: may, yaw, time, give, gem }) {
+      open += ((may ? 1 : 0) - open) * (calm ? 1 : 1 - Math.exp(-dt * 7)); door.rotation.y = yaw; door.userData.leaf.rotation.y = -open * 1.1; glow.opacity = open; door.scale.setScalar(TALL / HIGH * (1 - 0.1 * give));
       gem.set(at.x, at.z, open > 0.05 ? (1.55 + (calm ? 0 : Math.sin(time * 1.6) * 0.08)) * open + give * 0.4 : 0);
     },
     // one typed note at a time; `at`: where its first line ends (`align` 1) or has its middle (0), and its foot
