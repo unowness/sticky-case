@@ -5,7 +5,7 @@ import { clay, knead } from '../clay-battle/clay.js';
 import { makeThing } from '../clay-battle/things.js';
 
 const R = 17, TIP = 33, ROOM = 54;      // the drop and its point; how far two of them keep apart; points
-export function makeSigns(ui, { W, lefty, colours, inks, press, felt, give, calm, label, free: [underTv, TOP], under = () => 0, foot: [overClock, FOOT], side: SIDE }) {
+export function makeSigns(ui, { W, lefty, colours, inks, press, felt, give, calm, label, free: [underTv, TOP], under = () => 0, foot: [overClock, FLOOR], low = () => FLOOR, side: SIDE }) {
   const drop = new THREE.Shape(); drop.moveTo(0, TIP); drop.bezierCurveTo(5, 24, R, 14, R, 0); drop.absarc(0, 0, R, 0, Math.PI, true); drop.bezierCurveTo(-R, 14, -5, 24, 0, TIP);
   const geo = knead(new THREE.ExtrudeGeometry(drop, { depth: 6, bevelThickness: 4, bevelSize: 3, bevelSegments: 4, curveSegments: 14 }), 0.9, 15), mats = Object.fromEntries(Object.entries(colours).map(([p, c]) => [p, clay(c, { dent: 0.3 })]));
   let all = [];
@@ -15,7 +15,7 @@ export function makeSigns(ui, { W, lefty, colours, inks, press, felt, give, calm
     Object.assign(b.style, { left: '-29px', top: '-29px', width: '58px', height: '58px', display: 'none' }); b.setAttribute('aria-label', says || label(place)); b.drawn = [22, 22]; b.felt = felt; b.onclick = () => { s.hop = 1; (act || press)(c); }; document.querySelector('.phone').append(b);
     const s = { c, g, turn, gem, b, lit, still: !!icon, x: W / 2, y: 400, size: 0, hop: 0, at: 0 }; return s;
   };
-  // under the television and over the clock it has less room than at the other side, and less again under what he wears (`under`: the column below his heart, kit.js; far enough for a point that looks up, 38, its float and some air)
+  // under the television and over the clock it has less room than at the other side, and less again under what he wears (`under`: the column below his heart, kit.js; far enough for a point that looks up, 38, its float and some air). `low`: how low they may go now: a hint over the pockets lifts them (tips.js)
   const flip = (x) => (lefty ? W - x : x), top = (x) => (flip(x) < 84 ? Math.max(underTv, under()) : flip(x) < 172 ? underTv : TOP);      // beside the clock it stands apart from it, or else over it
   const clear = (s) => { if (s.ty <= overClock || flip(s.tx) >= 194) return; if (flip(s.tx) > 150) s.tx = flip(194); else s.ty = overClock; };
   return {
@@ -28,8 +28,8 @@ export function makeSigns(ui, { W, lefty, colours, inks, press, felt, give, calm
     add(o) { all.push(one(o)); },
     // `eye`: where he stands, on the ground and on the screen; `right`, `fwd`: the camera's ways on the ground; `lit(c)`: not yet photographed
     frame(dt, beat, { x, z, at, right, fwd, squash, project, lit, on }) {
-      const shown = []; for (const s of all) {
-        const dx = s.c.x - x, dz = s.c.z - z, far = Math.hypot(dx, dz), a = dx * right.x + dz * right.z, f = dx * fwd.x + dz * fwd.z, p = project(s.c.x, 1.2, s.c.z), seen = f > -12 && p[0] > 22 && p[0] < W - 22 && p[1] > 60 && p[1] < FOOT + 10;
+      const FOOT = low(), shown = []; for (const s of all) {
+        const dx = s.c.x - x, dz = s.c.z - z, far = Math.hypot(dx, dz), a = dx * right.x + dz * right.z, f = dx * fwd.x + dz * fwd.z, p = project(s.c.x, 1.2, s.c.z), seen = f > -12 && p[0] > 22 && p[0] < W - 22 && p[1] > 60 && p[1] < FLOOR + 10;
         s.want = on && (s.lit ? s.lit() : lit(s.c)) && !seen; if (!s.want) continue; const vx = a, vy = -f * squash, n = Math.hypot(vx, vy) || 1, ux = vx / n, uy = vy / n;
         // from him to the edge, along the way to it
         let k = Math.min(ux > 0 ? (W - SIDE - at[0]) / ux : ux < 0 ? (SIDE - at[0]) / ux : 1e9, uy > 0 ? (FOOT - at[1]) / uy : uy < 0 ? (TOP - at[1]) / uy : 1e9); s.tx = at[0] + ux * k; s.ty = Math.max(top(s.tx), at[1] + uy * k); clear(s); s.angle = Math.atan2(-ux, -uy); s.big = 1.16 - Math.min(1, Math.max(0, (far - 8) / 26)) * 0.34; shown.push(s);

@@ -1,7 +1,7 @@
-// THE DOOR, the rule of a map since 2026-12-24 (the owner: «да, сделай дверь основной»); `?carry=0` (walk.js) is the game before it. Rules and numbers, nothing drawn.
-// Since the evening of that day it lets him out with all three pictures and not before, and behind it waits the master of the map («С одним предметом надо 3 собрать на карте, потом идешь в дверь, там босс уровня,
+// THE DOOR, the rule of a map since 2026-12-24 (the owner: «да, сделай дверь основной»); `?door=0` (walk.js) is the game before it. Rules and numbers, nothing drawn.
+// Since the evening of that day it lets him out with all three pictures and not before, and behind it waits the boss of the map («С одним предметом надо 3 собрать на карте, потом идешь в дверь, там босс уровня,
 // потом следующий уровень. И так как бы 3 уровня, в конце босс телевизор»). For half a day one picture was enough and each one carried out made the last foe weaker: that choice is gone, and so are its numbers.
-// The first picture wakes the map: two foes run to the two pictures that are left and stand there, the third stays at his camp. Between them nobody is after him («лучше расставить их чуть по точкам, а то ты не успеваешь
+// The first picture wakes the map: two foes run to the two pictures that are left and stand there, the other two stay at their camps. Between them nobody is after him («лучше расставить их чуть по точкам, а то ты не успеваешь
 // собрать боеприпасы полечиться»). Nobody stands at the door any more: the fight there is the one behind it.
 import { isWalkable } from '../../core/world.js';
 import { findPath } from '../../core/path.js';
@@ -18,8 +18,9 @@ export const CARRY = {
   door: [1.6, 1.25, 2],       // m, how far from the place where he came in the door stands: the first of these that finds free ground
 };
 
-// Who walks on a map: everybody but its master, who waits behind the door
-export const roam = (enemies, camps, base) => enemies.filter((e) => camps.find((c) => c.id === e.camp).place !== base);
+// Who walks on a map: everybody but who waits behind its door. That is one of the big ones (../clay-battle/foes.js BOSSES), who has no camp, so all four camps are held; without the nine (?foes=0) it is the country's own
+// master, and his camp stands empty
+export const roam = (enemies, camps, boss) => enemies.filter((e) => camps.find((c) => c.id === e.camp).place !== boss);
 
 // The posts of a woken map, in the order in which they are manned: every picture that is not in his hands, the nearest to the door first. Its keeper
 // stands before it, on the side he comes from. Whoever is left over stays at his camp.

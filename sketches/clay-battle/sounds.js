@@ -9,6 +9,8 @@ export const EVENTS = {
   blow: ['garden', 'gate', 'clocks', 'hollow'], hurt: null, dodge: null, fall: null, spin: null, pose: null, glint: null, sip: null, shove: null, loot: null, take: null, duck: null,
   // the one moment (sign.js): the glint has come over the drum
   sign: null,
+  // the roulette: a chamber passes the hammer as the drum runs
+  wheel: null,
   // what is read, the first screen and the gallery, the end of a run
   flip: null, gleam: null, menu: null, page: null, light: null, word: ['game', 'over', 'again'],
 };
@@ -93,6 +95,8 @@ const RECIPES = {
 
   // ---------- the moment (sign.js): heard every few seconds, so each is short and quiet ----------
   sign: { loud: 0.27, rows: [['sine', 0, 60, E7, E7, 0.8], ['sine', 0.75, 170, G7, G7, 0.8], ['air', 0, 180, 2200, 2900, 0.2, { q: 2, rise: 60 }]] },      // a small high bell, and air drawn past it: -38 LUFS like the lamp and the # it was heard beside (in git, d514cea)
+
+  wheel: { loud: 0.26, loose: [0.03, 0.15], turns: [1, 0.95], rows: [['air', 0, 9, 1900, 1600, 0.9, { q: 3 }], ['sine', 0, 16, D5, A4, 0.5]] },      // the dart going in, `load`, without its ring and half as loud: a dozen of them come in half a second. guess: not by ear
 
   // ---------- what is read, the first screen, the gallery, the end of a run ----------
   flip: { loud: 0.44, loose: [0.05, 0.2], turns: [1, 0.94, 1.05], rows: [['air', 0, 12, 1900, 2500, 0.5, { q: 2, rise: 6 }], ['air', 0.2, 13, 1500, 1150, 1.1, { q: 1.3 }], ['sine', 0.2, 22, B4, E4, 0.6]] },      // a leaf lets go, and slaps down

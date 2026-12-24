@@ -13,7 +13,8 @@ import { choose, chosen } from '../clay-battle/choice.js';
 import { dye } from '../clay-battle/dye.js';
 import { arrived, askData, askPicture } from '../clay-battle/ask.js';
 import { SCENES } from '../clay-battle/scenes.js';
-import { FRAME, switches } from '../clay-battle/frames.js';
+import { ON_MAP, bossOf, campsOf } from '../clay-battle/newscenes.js';      // the nine foes of sheet 1043: how tall each stands here, who holds a camp, who waits behind the door
+import { FRAME } from '../clay-battle/frames.js';
 import { CARD, HEAD, LOW, SIZE, TITLE, along, wideLeaves } from '../clay-battle/sizes.js';
 import { bob } from '../clay-battle/float.js';
 import { makeFlaps } from '../clay-battle/flaps.js';
@@ -32,8 +33,8 @@ import { makeMusic } from '../clay-battle/music.js';
 import { FULL, KINDS, START, THINGS, deal } from '../clay-battle/rules.js';
 import { stream } from '../../core/rng.js';
 import { makeShove } from '../clay-battle/shove.js';
-import { makeWon, posters } from '../clay-battle/won.js';
-import { HEADLINES, HURRY, MAPS, QUICK, SHOTS, clockFace, makeGrass, makeRun } from './run.js';
+import { makeWon } from '../clay-battle/won.js';
+import { LYING, HEADLINES, HURRY, MAPS, QUICK, SHOTS, clockFace, flingTo, makeGrass, makeRun } from './run.js';
 import { GRID, emptyPlace, makePhoto, pile } from './photo.js';
 import { makeHand, makeSaved, makeStarts } from './saved.js';
 import { makeMenu } from './menu.js';
@@ -45,6 +46,8 @@ import { makeJuice } from './juice.js';
 import { makeTouch } from './touch.js';
 import { makeCarry, roam } from './carry.js';
 import { SAYS as OUT_SAYS, makeGate } from './gate.js';
+import { TOP as OVER_TIP, makeTips } from './tips.js';
+import { MAP_SAYS, makeMapLessons } from '../clay-battle/lessons.js';
 import { ICON, even, makeHealth } from './column.js';
 import { typed } from './photo.js';
 import { COLUMN, gunArt, kitArt, makeKit } from '../clay-battle/kit.js';
@@ -62,6 +65,7 @@ const F = FRAME.map, DENT = 33, dentAt = (k) => [swap(F.pocket[0] + k * F.pocket
 const CAM = { tilt: 47, tall: 20, at: F.at, fov: 30 };      // the higher camera of sheet S2: `tall` metres fit the height of the screen, his feet stand at `at`; 16 until the owner asked for more (2026-12-20: «Надо отдалить камеру»); ?tall=18 and ?tall=23 are the two beside it
 if (Number(Q.get('tall') || Q.get('far'))) CAM.tall = Number(Q.get('tall') || Q.get('far'));
 const FOES = { garden: 2.9, gate: 2.75, clocks: 3.0, hollow: 2.8 };
+Object.assign(FOES, ON_MAP);
 
 const glass = makeScreen(W, H), { phone } = glass;
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: Q.has('still') }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setPixelRatio(3); renderer.setSize(W, H, false); renderer.autoClear = false; phone.append(renderer.domElement); glass.attach(renderer);
@@ -100,7 +104,7 @@ let clockShown = ''; const setClock = () => { const t = clockFace(run.left), hot
 function count(p) { const b = p.badge; b.visible = p.n > 1; if (b.userData.num) b.remove(b.userData.num); b.userData.num = figure(p.n, SIZE.print, { face: ui.M.digit }); b.userData.num.position.z = 6; b.add(b.userData.num); }
 // the order in which he found them is the order in which he throws them; the tray shows the same things sorted by kind
 // four of them go into a fight, drawn by the map's own stream (rules.js, deal); `aside`: the rest, in the pockets till he is back
-let bag = [], aside = [], dealer = null; const dealt = () => { const { hand, rest } = deal(bag, () => dealer.range(0, 1)); aside = rest; return hand; }; const SAYS = { '': 'An empty pocket', stone: 'Stones, thrown in a fight', flask: 'Flask, drink', coffee: 'Coffee, drink', skull: 'Skull, look at it', clock: 'Clock, look at it' };
+let bag = [], aside = [], dealer = null; const dealt = () => { const { hand, rest } = deal(bag, () => dealer.range(0, 1)); aside = rest; return hand; }; const SAYS = { '': 'An empty pocket', stone: 'Stones, throw one out', flask: 'Flask, drink', coffee: 'Coffee, drink', skull: 'Skull, throw it out', clock: 'Clock, throw it out' };
 const pocket = (kind) => pockets.find((p) => p.kind === kind) || pockets.find((p) => !p.kind) || (THINGS[kind].drink ? pockets.findLast((p) => !THINGS[p.kind].drink) : pockets.at(-1)), fill = (p, kind) => { if (p.thing) p.g.remove(p.thing); p.kind = kind; p.n = 0; p.thing = kind ? goods[kind] : null; if (kind) p.g.add(p.thing); if (p.b) p.b.setAttribute('aria-label', SAYS[kind]); };
 const carry = (kinds) => {
   bag = kinds; const all = new Set(bag), homeless = () => [...all].filter((k) => !pockets.some((p) => p.kind === k)); for (const p of pockets) if (p.kind && !all.has(p.kind)) fill(p, '');
@@ -130,11 +134,20 @@ function tell(says, at) {      // `says`: the name and the rule; `at`: the heigh
 }
 
 // the signs at the edge; a tap on one turns the camera until its crystal lies ahead
-const signs = makeSigns(ui, { free: F.free, under: () => (ROGUE ? armed.bottom() + 50 : 0), foot: F.foot, side: F.side, W, lefty: LEFTY, calm, inks: inHand, colours: Object.fromEntries(NAMES.map((p) => [p, PLACES[p].sign])), label: (p) => `The picture ${{ garden: 'in the garden', gate: 'in the graveyard', clocks: 'among the clocks', hollow: 'under the mushrooms' }[p]}: turn that way`, felt: () => sounds.play('go'), give: (b) => touch.give(b), press(c) { if (mode !== 'walk') return back(); run.going = true; face(c.x - state.hero.x, c.z - state.hero.z); } });
+const signs = makeSigns(ui, { free: F.free, under: () => (ROGUE ? armed.bottom() + 50 : 0), foot: F.foot, low: () => (tips.on ? OVER_TIP : F.foot[1]), side: F.side, W, lefty: LEFTY, calm, inks: inHand, colours: Object.fromEntries(NAMES.map((p) => [p, PLACES[p].sign])), label: (p) => `The picture ${{ garden: 'in the garden', gate: 'in the graveyard', clocks: 'among the clocks', hollow: 'under the mushrooms' }[p]}: turn that way`, felt: () => sounds.play('go'), give: (b) => touch.give(b), press(c) { if (mode !== 'walk') return back(); run.going = true; face(c.x - state.hero.x, c.z - state.hero.z); } });
+
+// What a new player is told of his things (tips.js), and what he has learned (lessons.js): ?hints=1 as if he had never played, ?hints=0 none
+let shelf, fresh = ''; try { shelf = localStorage; } catch { /* a closed window keeps nothing */ }
+const tips = makeTips(over, { calm }), lessons = makeMapLessons(shelf, Q.get('hints') === '1');      // `fresh`: the stone or the skull that came into its pocket last
+const heals = (k) => (THINGS[k].drink || 0) * (k === 'coffee' ? kitRules().coffee : 1), holds = (k) => pockets.find((p) => p.kind === k);
+function teach(dt) {
+  const drink = ['flask', 'coffee'].find((k) => holds(k) && hp <= FULL - heals(k)), about = { drink, coffee: !drink && wake.left <= 0 && holds('coffee') && 'coffee', fling: fresh && holds(fresh) && fresh }, free = Q.get('hints') !== '0' && mode === 'walk' && run.going && !door?.note && !kitTell.g && !state.enemies.some((e) => e.chasing);
+  const k = lessons.tick(dt, free, about), p = k && holds(about[k]); tips.show(p ? MAP_SAYS[k](heals(about[k])) : null, p ? dentAt(pockets.indexOf(p))[0] : 0); return { p, lift: tips.frame(dt) };
+}
 
 // the things in the grass, under the same lamp
 { const key = new THREE.DirectionalLight('#ffffff', 2.4), fill = new THREE.DirectionalLight('#8888ff', 1.2); key.position.set(0.5, 1, 0.8); fill.position.set(-1, 0.4, -0.6); scene.add(key, fill, new THREE.AmbientLight('#ffffff', 1)); }
-const spots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0b0c1c', transparent: true, opacity: 0.55, depthWrite: false }), 24); spots.frustumCulled = false; spots.renderOrder = -4; scene.add(spots);
+const spots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0b0c1c', transparent: true, opacity: 0.55, depthWrite: false }), 40); spots.frustumCulled = false; spots.renderOrder = -4; scene.add(spots);
 const lay = (t) => { t.g = makeThing(t.kind, inGrass); t.big = (t.kind === 'stone' ? 0.66 : 0.8) / 52; t.up = 1; plot.add(t.g); return t; };
 // it lies there again after a while (run.js RETURN): it jumps up out of the grass in five drawings, `up` from 0 to 1
 const sprout = (t) => { t.up = calm ? 1 : 0; plot.add(t.g); }, RISE = [0.3, 0.8, 1.22, 0.94, 1], risen = (t, dt) => { t.up = Math.min(1, t.up + dt / 0.42); return RISE[Math.floor(t.up * 4)]; };
@@ -142,12 +155,12 @@ const sprout = (t) => { t.up = calm ? 1 : 0; plot.add(t.g); }, RISE = [0.3, 0.8,
 // and beside the column of trinkets under his heart (kit.js), as far as it goes: a stone by the shoes was read as a fifth trinket
 const clearOf = (x, y) => { const col = ROGUE ? Math.max((y - armed.bottom() - 12) / 34, (x - kit.right - 24) / 34) : 1; return Math.max(0.001, Math.min(1, (y - 150) / 34, (F.foot[1] + 62 - y) / 34, col)); };
 
-// THE DOOR, the rule of a map (carry.js: the rules and every number; gate.js: the door): the game's own since 2026-12-24, on the owner's «да, сделай дверь основной». `?carry=0`: the game before it, where nobody wakes and there is no door.
+// THE DOOR, the rule of a map (carry.js: the rules and every number; gate.js: the door): the game's own since 2026-12-24, on the owner's «да, сделай дверь основной». `?door=0`: the game before it, where nobody wakes and there is no door, for the bots' comparison; no button turns it off (the owner had pressed one and lost his door and his bosses, 2026-12-24), and the `?carry=0` such a page still has in its address means nothing now.
 // The first picture wakes the map: a foe runs to each of the two that are left. With all three the door opens, and behind it stands the master of the map (rules.js MASTER). He is beaten, the evidence is looked at, the next map comes.
-const OUT = Q.get('carry') !== '0', SHOUT = [28, 338, 365, 314], TOLD = 7, door = OUT ? makeGate({ scene, over, inks: inGrass, small: inHand, calm }) : null;
+const OUT = Q.get('door') !== '0', SHOUT = [28, 338, 365, 314], TOLD = 7, door = OUT ? makeGate({ scene, over, inks: inGrass, small: inHand, calm }) : null;
 const woken = OUT && makeWord(over, 'Busted!!', { ...line(SHOUT), cap: SIZE.word, burst: 2.2, each: 70, order: 400 });
-// a map is laid: his hands are empty, its master is behind the door, which stands shut; the run goes on by «he is out of the door» and not by «all three» (run.js `full`)
-function carryLaid() { const haul = run.haul ??= makeCarry(MAPS.length); haul.enter(run.n); run.full = () => haul.gone; state.enemies = roam(state.enemies, camps, run.base()); door.lay(world, camps); door.hush(); woken.hide(); signs.add(door.sign(haul.full, carryGo)); }
+// a map is laid: his hands are empty, its boss is behind the door, which stands shut (a master of the four is then not in his camp; a big one has none); the run goes on by «he is out of the door» and not by «all three» (run.js `full`)
+function carryLaid() { const haul = run.haul ??= makeCarry(MAPS.length); haul.enter(run.n); run.full = () => haul.gone; state.enemies = roam(state.enemies, camps, bossOf(run.n, run.base())); door.lay(world, camps); door.hush(); woken.hide(); signs.add(door.sign(haul.full, carryGo)); }
 // a picture is in its slot: what is left to do is typed under the pictures; and if it is the one that wakes the map, the word and the foes' cry
 function carryStored() {
   const hidden = kitRules().hidden, was = run.haul.awake(hidden); run.haul.take(photo.k); door.tell(OUT_SAYS.left[run.haul.left()], [flip(F.slots[0] + 18), F.slots[1] + 58], LEFTY ? -1 : 1, 'left'); const { note } = door; later.push({ s: TOLD, f: () => { if (door.note === note) door.hush(); } });
@@ -170,6 +183,7 @@ function settle(again) {
   if (T) brew(0); if (plot) { scene.remove(plot); plot.traverse((o) => o.geometry?.dispose()); }
   plot = new THREE.Group(); scene.add(plot); land = makeLand(run.seedOf(run.n), run.base()); dealer = stream(run.seedOf(run.n), 'deal'); ({ world, T, things, camps } = land); wake.stride = T.hero.speed; state = makeState(world, null, T); clock = makeClock('puppet', T);
   state.enemies.forEach((e) => { e.place = camps.find((c) => c.id === e.camp).place; }); ground = makeGround(land, groundMap, shared); plot.add(ground.mesh);
+  { const who = campsOf(run.seedOf(run.n), atlas.foes.cells, tv, bossOf(run.n, run.base())); state.enemies.forEach((e) => { e.home = e.place; e.place = who[e.place]; }); }      // one of the nine may hold a camp (../clay-battle/foes.js holders): from here on `place` says who he is, `home` whose country he stands in
   const props = makeCards(plot, propsMap, atlas.props.size, atlas.props.cells, land.cards.length); for (const c of land.cards) props.add({ ...c, shadow: c.shadow ?? 1 });
   leaves = makeLeaves(world, plot); if (place) leaves.flat(PLACES[place].grass); things.forEach(lay); grass = makeGrass(things); lamps = world.crystals.map((c) => { const g = makeThing('crystal', inGrass); g.scale.setScalar(1.35 / 52); plot.add(g); return { c, g }; }); signs.set(world.crystals.map((c) => ({ c, place: land.placeOf(c.x, c.z) })));
   if (again) run.again(); else { run.open(world, T.hero.speed); bagWas = [...bag]; hpWas = hp; } shoes(); for (const q of slots) { if (q.photo) q.g.remove(q.photo.g); q.photo = null; } for (const f of flights) ui.root.remove(f.g); commands.length = flights.length = later.length = 0; want = near = prize = null; bend = acc = 0; actor.forget();
@@ -234,7 +248,7 @@ let mode = 'walk', want = null, bend = 0, acc = 0, turned = false, near = null; 
 const setHp = (v) => { hp = Math.max(0, Math.min(FULL, v)); ui.setHp(hp); health.set(hp); hpJump = 1; };
 function pick(t) {
   bend = 0.44; want = null; state.hero.path = []; const dx = t.x - state.hero.x, dz = t.z - state.hero.z; if (Math.hypot(dx, dz) > 0.05) { state.hero.facing = Math.atan2(dx, dz); }
-  later.push({ s: 0.22, f() { if (!grass.take(t)) return; plot.remove(t.g); const p = pocket(t.kind), g = makeThing(t.kind, inHand); ui.root.add(g); sounds.play('pick', t.kind); flights.push({ g, from: project(t.x, 0.2, t.z), to: dentAt(pockets.indexOf(p)), t: 0, done() { ui.root.remove(g); if (bag.filter((k) => k === t.kind).length < 9) carry([...bag, t.kind]); p.hop = 1; } }); show(['me-fire', 500], ['me']); } });
+  later.push({ s: 0.22, f() { if (!grass.take(t)) return; plot.remove(t.g); const p = pocket(t.kind), g = makeThing(t.kind, inHand); ui.root.add(g); sounds.play('pick', t.kind); flights.push({ g, from: project(t.x, 0.2, t.z), to: dentAt(pockets.indexOf(p)), t: 0, done() { ui.root.remove(g); if (bag.filter((k) => k === t.kind).length < 9) carry([...bag, t.kind]); p.hop = 1; if (['stone', 'skull'].includes(t.kind)) fresh = t.kind; } }); show(['me-fire', 500], ['me']); } });
 }
 // He takes the weapon that lies there, and the one he had lies in its place (armed.js)
 function swapGun() {
@@ -243,9 +257,18 @@ function swapGun() {
 }
 function use(k) {
   const p = pockets[k]; if (mode !== 'walk') return back(); if (!p.n) return;
-  const kind = p.kind, { drink } = THINGS[kind]; if (drink && (hp < FULL || kind === 'coffee')) { const n = Math.min(drink * (kind === 'coffee' ? kitRules().coffee : 1), FULL - hp), g = gains[n - 1]; if (kind === 'coffee' && kitRules().coffee > 1) kit.flash(by(worn, 'coffee')); carry(bag.toSpliced(bag.lastIndexOf(kind), 1)); p.hop = 1; if (kind === 'coffee') brew(QUICK.s); if (g) { setHp(hp + n); g.start(); later.push({ s: 0.9, f: () => g.stop() }); } sounds.play(kind === 'coffee' ? 'sip' : 'drink'); show(['me-drink', 1300], ['me']); return; }
-  look.p = p; look.t = 0; look.turn = [0.25, -0.5]; mode = 'look'; commands.push({ type: 'tapGround', x: state.hero.x, z: state.hero.z });      // anything else is turned over before the eye
+  const kind = p.kind, { drink } = THINGS[kind]; if (drink && (hp < FULL || kind === 'coffee')) { const n = Math.min(drink * (kind === 'coffee' ? kitRules().coffee : 1), FULL - hp), g = gains[n - 1]; if (kind === 'coffee' && kitRules().coffee > 1) kit.flash(by(worn, 'coffee')); carry(bag.toSpliced(bag.lastIndexOf(kind), 1)); p.hop = 1; if (g) lessons.done('drink'); if (kind === 'coffee') { lessons.done('coffee'); brew(QUICK.s); } if (g) { setHp(hp + n); g.start(); later.push({ s: 0.9, f: () => g.stop() }); } sounds.play(kind === 'coffee' ? 'sip' : 'drink'); show(['me-drink', 1300], ['me']); return; }
+  if (drink) { p.no = 1; sounds.play('dry'); return; }      // a flask when he is whole only shakes, as in a fight: it is worth too much to be lost by a slip
+  fling(p, k);
 }
+// What cannot be drunk flies out of its pocket (the owner, 2026-12-24: «чтобы ты их выкидывал как-то»): ahead of him, down, one hop, and it lies there to be taken again (run.js flingTo, makeGrass)
+function fling(p, k) {
+  const { kind } = p, h = state.hero, lies = [...things, ...flights.map((f) => f.lands), prize, OUT && door.at, ...world.crystals.map((c) => c.stand)].filter(Boolean), t = { kind, phase: time % 6, flung: true, leap: 0, ...flingTo(world, { x: h.x, z: h.z, facing: h.facing, pace: h.moving ? T.hero.speed : 0 }, lies) }, g = makeThing(kind, inHand);
+  lessons.done('fling'); carry(bag.toSpliced(bag.lastIndexOf(kind), 1)); p.hop = 0.7; ui.root.add(g); sounds.play('throw'); show(['me-fire', 500], ['me']);
+  flights.push({ g, lands: t, from: dentAt(k), get to() { return raw(t.first.x, 0.26, t.first.z); }, small: 0.8 / 52 * metre(h.x, h.z), t: 0, done() { ui.root.remove(g); lay(t); const gone = grass.drop(t); if (gone) plot.remove(gone.g); sounds.play('land', kind); } });
+}
+// one hop on from where it came down, and it rests
+function leaps(t, dt) { t.leap = calm ? 1 : Math.min(1, t.leap + dt / 0.34); const u = t.leap, { x, z } = t.first; t.g.position.set(x + (t.x - x) * u, 0.26 + Math.sin(u * Math.PI) * 0.6, z + (t.z - z) * u); t.g.rotation.x = -0.5 - (1 - u) * 5; }
 const look = { p: null, t: 0, turn: [0, 0] };
 function back() { if (mode === 'look') { mode = 'walk'; look.p.hop = 0.6; look.p = null; } if (mode === 'photo') putAway(); if (mode === 'album') album.tapped = true; }
 
@@ -281,7 +304,7 @@ async function finish(from = 0) {
 // the pick before the last fight, and the fight
 async function lastPick() { if (ROGUE && worn.length < PICKS) { show(['me']); aim(0); await blizzard(1, 0); await pickTrinket(); mode = 'snow'; sounds.play('static'); await blizzard(0, 1); } bagWas = [...bag]; return boss(); }
 // the last fight is his with all his health; lost, it begins again with what he had; won, the case is closed and the first page comes
-async function boss() { await fightReady(); setHp(FULL); carry([...bagWas]); against = 'set'; mode = 'fight'; guest.contentWindow.postMessage({ foe: 'set', hp, things: dealt(), map: run.n, kit: worn, gun, spent: used }, location.origin); guest.classList.add('on'); guest.focus(); }
+async function boss() { await fightReady(); setHp(FULL); carry([...bagWas]); against = 'set'; mode = 'fight'; guest.contentWindow.postMessage({ foe: 'set', hp, things: dealt(), map: run.n, kit: worn, gun, spent: used, seed: chance('set') }, location.origin); guest.classList.add('on'); guest.focus(); }
 async function ending() {
   mode = 'snow'; const shown = won.show(clockFace(run.spent), sounds.play); await blizzard(1, 0); const next = await shown; sounds.play('static'); await blizzard(0, 1); won.hide(); dyeWords(pal); if (next === 'again') return void newRun(1); await firstPage();
 }
@@ -332,12 +355,14 @@ const guest = document.createElement('iframe'); guest.title = 'The fight'; guest
 async function blizzard(from, to) { if (calm) { crt.snow.value = to; await wait(120); return; } for (let k = 0; k <= 4; k++) { crt.t.value = Math.random() * 90; crt.snow.value = from + (to - from) * k / 4; await wait(40); } crt.snow.value = to > 0.5 ? 1 : 0; }      // a fifth of a second each way; a third until 2026-12-20
 // It snows until the fight's page is there. One picture of its sixty lost on the way, and it never came: after 20 s it is asked for again
 async function fightReady() { loadGuest(); for (let n = 1; !ready; n++) { crt.t.value = Math.random() * 90; await wait(60); if (n % 333 === 0) guest.contentWindow.location.reload(); } }
+// the number a fight takes its chance from (../clay-battle/battle.js): of the run, the map and the one he meets
+const chance = (who) => stream(run.seed + run.luck, `fight ${run.n} ${who}`).int(1, 2 ** 31);
 async function meet(e, place, more) {
   mode = 'snow'; want = null; against = e; tv.who = SCENES[place].foe.faces; loadGuest(); show(['foe-mad', 900]); sounds.play('static'); await blizzard(0, 1); await fightReady();
-  mode = 'fight'; guest.contentWindow.postMessage({ foe: place, hp, things: dealt(), map: run.n, kit: worn, gun, spent: used, ...more }, location.origin); guest.classList.add('on'); guest.focus();
+  mode = 'fight'; guest.contentWindow.postMessage({ foe: place, hp, things: dealt(), map: run.n, kit: worn, gun, spent: used, seed: chance(e.id || e), ...more }, location.origin); guest.classList.add('on'); guest.focus();
 }
 // a foe of the map, and the master behind its door: he is fought with the health there is, and lost to him the run is over, as with any foe of the map
-const caught = (e) => meet(e, e.place, { sneak: !e.chasing }), master = () => meet('master', run.base(), { master: true });
+const caught = (e) => meet(e, e.place, { sneak: !e.chasing }), master = () => meet('master', bossOf(run.n, run.base()), { master: true });
 addEventListener('message', async (m) => {
   if (m.source !== guest.contentWindow || m.origin !== location.origin) return; const d = m.data; if (d.fight === 'ready') { ready = true; return; } if (mode !== 'fight') return; if (d.fight === 'settings') return void settingsFrom('fight');
   if (d.spent) used = d.spent; if (against === 'set') { guest.classList.remove('on'); last = performance.now(); if (d.fight === 'won') return void ending(); return void boss(); }
@@ -432,7 +457,7 @@ function people(dt, alpha) {
 
   // the clay in the grass: it hops now and then, so that it is seen; the crystals hang and turn
   let n = 0; const spot = (x, z, s) => { spots.setMatrixAt(n++, m4.makeScale(s, 1, s * 0.8).setPosition(x, 0.015, z)); };
-  for (const t of things) { const b = clock.world * 1.6 + t.phase, hop = Math.max(0, Math.sin(b) - 0.75) * 1.1, seen = clearOf(...project(t.x, 0.26, t.z)); const g = touch.give(t); const rise = risen(t, dt); t.g.scale.setScalar(t.big * rise * seen * (1 - 0.26 * g)); t.g.position.set(t.x, 0.26 + hop * (1 - Math.max(0, g)), t.z); t.g.rotation.set(-0.5, yaw + Math.sin(clock.world * 0.9 + t.phase) * 0.5, 0.12, 'YXZ'); spot(t.x, t.z, (0.36 - hop * 0.3) * rise * seen); }
+  for (const t of things) { const b = clock.world * 1.6 + t.phase, hop = Math.max(0, Math.sin(b) - 0.75) * 1.1, seen = clearOf(...project(t.x, 0.26, t.z)); const g = touch.give(t); const rise = risen(t, dt); t.g.scale.setScalar(t.big * rise * seen * (1 - 0.26 * g)); t.g.position.set(t.x, 0.26 + hop * (1 - Math.max(0, g)), t.z); t.g.rotation.set(-0.5, yaw + Math.sin(clock.world * 0.9 + t.phase) * 0.5, 0.12, 'YXZ'); spot(t.x, t.z, (0.36 - hop * 0.3) * rise * seen); if (t.leap < 1) leaps(t, dt); }
   if (prize) { const seen = clearOf(...project(prize.x, prize.up, prize.z)), hop = prize.frame(dt, clock.world, camera, seen, touch.give(prize)); spot(prize.x, prize.z, (0.52 - hop * 0.3) * seen); }
   lamps.forEach(({ c, g }, k) => { g.position.set(c.x, 1.75 + Math.sin(clock.world * 1.6 + c.x) * 0.12, c.z); const p = touch.give(c); g.rotation.y = clock.world * 0.9; g.scale.setScalar(1.35 / 52 * (1 - 0.18 * p)); ground.uniforms.gems.value[k].set(c.x, c.z, g.visible ? 1.35 + Math.sin(clock.world * 1.6) * 0.08 + p * 0.45 : 0); }); spots.count = n; spots.instanceMatrix.needsUpdate = true;
   if (OUT) door.frame(dt, { open: run.haul.full(), yaw, time: clock.world, give: touch.give(door.at), gem: ground.uniforms.gems.value[3] });
@@ -457,12 +482,12 @@ function hands(dt, now) {
     g.position.set(W / 2 + (sx - W / 2) * w, -(CARD_AT[0] + (photo.again ? 0 : (1 - u) * 620) + (sy - CARD_AT[0]) * w), 200 - 190 * o); photo.hop = ease(photo.hop, dt, 9); g.scale.setScalar((CARD_AT[1] + (SLOT - CARD_AT[1]) * w) * (1 - 0.05 * photo.hop)); g.rotation.z = (-0.03 + (1 - u) * 0.3) * (1 - o) + Math.sin(beat * 0.5) * 0.004; if (photo.off >= 1) stored();
   }
   if (sheetOf) { sheetOf.t += dt; for (const c of sheetOf.list) { const u = c.at < 0 ? 1 : Math.max(0, Math.min(1, (sheetOf.t - c.at) / 0.22)); c.g.visible = u > 0; c.g.position.set(c.x, -c.y, 30 + c.n); const q = (sheetOf.t - sheetOf.turn - c.n * 0.16) / 0.5; if (q > 0) { if (q > 1 && !c.done) { c.done = true; c.ph.turn(portrait, c.col, c.row); sounds.play('card'); } c.ph.dev = calm ? 1 : q < 1 ? 1 - q : Math.min(1, (q - 1) / 4); } c.g.rotation.z = (c.lean + (1 - u) * 0.5) * (q > 0 ? Math.max(0, 1 - q) ** 2 : 1); c.g.scale.setScalar(GRID * (1 + (1 - u) * 1.6)); } } if (sheetOf || menu.on) { airs.forEach((m, k) => { if (m.material.map && !calm) m.material.map.offset.x = beat * 0.009 * (k ? 1.35 : 1); }); }
-  if (look.p) look.t = Math.min(1, look.t + dt / 0.22);
+  if (look.p) look.t = Math.min(1, look.t + dt / 0.22); const tip = teach(dt);
   pockets.forEach((p, k) => {
-    p.hop = ease(p.hop, dt, 6); p.g.scale.setScalar(1 - 0.12 * touch.give(p.b)); const base = { stone: 0.95, clock: 0.83, coffee: 0.82 }[p.kind] || 0.88, up = look.p === p ? 1 - (1 - look.t) ** 3 : 0, [x, y] = dentAt(k); p.g.renderOrder = up ? 5 : 0; if (!p.thing) return;
-    p.thing.position.set((W / 2 - x) * up, (y - H * 0.47) * up + Math.abs(Math.sin(p.hop * 7)) * p.hop * 26, 16 + up * 200); p.thing.scale.setScalar(base * (1 + up * 3.2)); p.thing.rotation.set(up ? look.turn[0] * up : 0.1, up ? (look.turn[1] + (touch.down ? 0 : Math.sin(time * 0.8) * 0.25)) * up : -0.2 + Math.sin(alive * 0.7 + k) * 0.14, up ? 0 : Math.sin(alive * 0.9 + k * 2) * 0.06);
+    p.hop = ease(p.hop, dt, 6); p.no = ease(p.no || 0, dt, 6); p.g.scale.setScalar(1 - 0.12 * touch.give(p.b)); const base = { stone: 0.95, clock: 0.83, coffee: 0.82 }[p.kind] || 0.88, up = look.p === p ? 1 - (1 - look.t) ** 3 : 0, [x, y] = dentAt(k); p.g.renderOrder = up ? 5 : 0; if (!p.thing) return;
+    p.thing.position.set((W / 2 - x) * up + (calm ? 0 : Math.sin(time * 45) * p.no * 7), (y - H * 0.47) * up + Math.abs(Math.sin(p.hop * 7)) * p.hop * 26 + (tip.p === p ? tip.lift : 0), 16 + up * 200); p.thing.scale.setScalar(base * (1 + up * 3.2)); p.thing.rotation.set(up ? look.turn[0] * up : 0.1, up ? (look.turn[1] + (touch.down ? 0 : Math.sin(time * 0.8) * 0.25)) * up : -0.2 + Math.sin(alive * 0.7 + k) * 0.14, up ? 0 : Math.sin(alive * 0.9 + k * 2) * 0.06);
   });
-  for (const f of [...flights]) { f.t = Math.min(1, f.t + dt / 0.4); const k = f.t * f.t, x = f.from[0] + (f.to[0] - f.from[0]) * k, y = f.from[1] + (f.to[1] - f.from[1]) * k - Math.sin(f.t * Math.PI) * 110; f.g.position.set(x, -y, 120); f.g.scale.setScalar(0.8 + Math.sin(f.t * Math.PI) * 0.5 + 0.15 * f.t); f.flat ? f.g.rotation.set(0, 0, Math.sin(f.t * Math.PI) * 0.5) : f.g.rotation.set(f.t * 5, f.t * 4, 0); if (f.t >= 1) { flights.splice(flights.indexOf(f), 1); f.done(); } }
+  for (const f of [...flights]) { f.t = Math.min(1, f.t + dt / 0.4); const k = f.t * f.t, x = f.from[0] + (f.to[0] - f.from[0]) * k, y = f.from[1] + (f.to[1] - f.from[1]) * k - Math.sin(f.t * Math.PI) * 110; f.g.position.set(x, -y, 120); f.g.scale.setScalar((0.8 + Math.sin(f.t * Math.PI) * 0.5 + 0.15 * f.t) * (1 + ((f.small || 1) - 1) * k)); f.flat ? f.g.rotation.set(0, 0, Math.sin(f.t * Math.PI) * 0.5) : f.g.rotation.set(f.t * 5, f.t * 4, 0); if (f.t >= 1) { flights.splice(flights.indexOf(f), 1); f.done(); } }
   // the set lives by itself, as in the fight
   if (!calm) { weak = ease(weak, dt, 2.2); nextFit -= dt; if (nextFit < 0) { nextFit = 2.5 + Math.random() * 5; weak = 0.4 + Math.random() * 0.5; jump = Math.max(jump, weak * 0.35); if (mode === 'walk' && !near && !state.hero.moving) { still++; if (still > 6) show(['me-sleep']); else if (still % 3 === 2) show(['me-look', 1300], ['me']); } else still = 0; } } const u = tv.snow.material.uniforms; u.weak.value = weak; u.bar.value = calm ? 2 : 1.2 - (time * 0.32) % 1.6; u.on.value = snow; u.t.value = now % 97; tv.mat.uniforms.tear.value = weak * 0.16 + jump * 0.1; tv.mat.uniforms.beat.value = beat; tv.face.position.y = calm ? 0 : (beat % 2) * 0.008;
 }
@@ -478,11 +503,28 @@ function draw() {
 
 // ---------- on a computer: the places and the three looks beside the phone ----------
 const go = (p) => { const c = camps.find((q) => q.place === p), t = world.start, l = Math.hypot(c.x - t.x, c.z - t.z), k = Math.max(0, 1 - 6.2 / l), q = { x: t.x + (c.x - t.x) * k, z: t.z + (c.z - t.z) * k }; Object.assign(state.hero, { ...q, px: q.x, pz: q.z, path: [], facing: Math.atan2(c.x - q.x, c.z - q.z) }); focus.set(q.x, 0, q.z); yawTo = yaw = Math.round(Math.atan2(q.x - c.x, q.z - c.z) / (Math.PI / 4)) * (Math.PI / 4); };
-function effect(k) { look.fx = k; crt.use(k); document.querySelectorAll('.lab button').forEach((b) => { if (crt.FX[b.dataset.k]) b.classList.toggle('on', b.dataset.k === k); }); }
-// a page by itself, without walking there: ?at=gallery (with all nine), ?at=nine, ?at=boss, ?at=end, ?at=master (&n=2: behind the door of the second map)
-const LATER = { async gallery() { await toPage('gallery'); }, async settings() { await toPage('settings'); }, all() { run.n = MAPS.length - 1; run.shots.forEach((s) => s.fill(true)); if (OUT) run.haul.restore(run.shots, run.n, 'last'); }, master() { run.n = Math.min(MAPS.length, Math.max(1, Number(Q.get('n')) || 1)) - 1; settle(); run.shots.forEach((s, n) => s.fill(n <= run.n)); run.haul.restore(run.shots, run.n, 'master'); mode = 'snow'; crt.snow.value = 1; master(); }, nine() { this.all(); finish(); }, boss() { this.all(); mode = 'snow'; crt.snow.value = 1; boss(); }, end() { run.spent ||= 272; ending(); } };
-if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const p of NAMES) b(p, { garden: 'THE GARDEN', gate: 'THE GRAVEYARD', clocks: 'THE CLOCKS', hollow: 'THE HOLLOW' }[p], () => { if (mode === 'walk') go(p); }); lab.append(document.createElement('hr')); for (const [k, t] of [['nine', 'ALL NINE PICTURES'], ['master', 'BEHIND THE DOOR'], ['boss', 'THE LAST FIGHT'], ['end', 'THE GAME IS WON']]) b(k, t, () => { if (mode === 'walk') LATER[k](); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => effect(k)); switches(lab, [posters]); document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i); }
+function effect(k) { look.fx = k; crt.use(k); }
+// a stage of the game by itself, without playing up to it: ?at=level&n=2, ?at=master&n=2 (behind the door of the second map), ?at=nine, ?at=boss, ?at=end; and the pages ?at=gallery (with all nine), ?at=settings
+const NTH = Math.min(MAPS.length, Math.max(1, Number(Q.get('n')) || 1)) - 1;
+// he comes there as he would have come by playing: so many trinkets out of the offers of his run, and what he would have found on the way
+function asPlayed(picks) { if (!ROGUE || worn.length) return; const rnd = stream(run.seedOf(0), 'stage'), next = () => rnd.range(0, 1); while (worn.length < picks) worn = [...worn, offer(worn, next, undefined, NOT_YET)[0]]; kit.set(worn); carry([...START, ...LYING.slice(0, picks * 2)]); }
+const LATER = {
+  async gallery() { await toPage('gallery'); }, async settings() { await toPage('settings'); },
+  upTo(n, where) { run.n = n; settle(); run.shots.forEach((s, m) => s.fill(m < n || !!where)); if (OUT) run.haul.restore(run.shots, n, where); },
+  all() { this.upTo(MAPS.length - 1, 'last'); },
+  level() { asPlayed(NTH); this.upTo(NTH, ''); people(0, 0); pickTrinket(); }, master() { asPlayed(NTH + 1); this.upTo(NTH, 'master'); mode = 'snow'; crt.snow.value = 1; master(); },
+  nine() { asPlayed(MAPS.length); this.all(); finish(); }, boss() { asPlayed(PICKS); this.all(); mode = 'snow'; crt.snow.value = 1; bagWas = [...bag]; boss(); }, end() { run.spent ||= 272; ending(); } };
+// ON A COMPUTER, beside the phone: the stages of the game in the order in which they are played, and nothing else (the owner, 2026-12-24: «Справа сделай только переключатели по стадиям в игре, типа все боссы по очереди»).
+// Each opens the page anew at its stage, so it works whatever is on the screen; the buttons before them did nothing outside of a walk («Справа не все нажимается»).
+if (wide) {
+  const lab = document.createElement('div'); lab.className = 'lab'; const name = (m) => SCENES[bossOf(m, MAPS[m])].name.toUpperCase();
+  for (const [text, at, n] of [['START'], ...MAPS.flatMap((p, m) => [[`LEVEL ${m + 1}`, 'level', m + 1], [`BOSS ${m + 1}: ${name(m)}`, 'master', m + 1]]), ['ALL NINE PICTURES', 'nine'], ['LAST BOSS: THE TELEVISION', 'boss'], ['THE GAME IS WON', 'end']]) {
+    const b = document.createElement('button'); b.textContent = text; lab.append(b);
+    b.onclick = () => { const u = new URL(location.href); u.hash = ''; for (const k of ['at', 'n', 'carry', 'door', 'poi']) u.searchParams.delete(k); if (at) u.searchParams.set('at', at); if (n) u.searchParams.set('n', n); location.href = u; };
+  }
+  document.body.append(lab); const i = document.createElement('i'); i.className = 'island'; phone.append(i);
+}
 effect(chosenFx(Q.get('fx'))); if (PLACES[Q.get('at')]) go(Q.get('at')); const kept = sessionStorage.getItem(KEPT); if (kept) { sessionStorage.removeItem(KEPT); const hash = location.hash; history.replaceState(null, '', location.pathname + location.search); await resume(JSON.parse(kept), hash === '#settings'); } else if (location.hash === '#settings') { history.replaceState(null, '', location.pathname + location.search); await toPage('settings'); } else if (LATER[Q.get('at')]) LATER[Q.get('at')](); else if (!Q.has('at')) await firstPage(); else if (['walk', 'pick'].includes(Q.get('at'))) { people(0, 0); pickTrinket(); } crt.snow.value = 0;      // ?at=walk: straight into a run
-window.map = { armed, get gun() { return gun; }, set gun(id) { arm(id); }, get prize() { return prize; }, get lying() { return lying; }, swapGun, sounds, touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, backdrop, juice, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, against: () => against, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
-window.carry = OUT ? { get haul() { return run.haul; }, door, go: carryGo, out: carryOut, woken } : null; if (wide) { const n = document.createElement('button'); n.dataset.k = 'carry'; n.textContent = OUT ? 'THE DOOR: ON' : 'THE DOOR: OFF'; n.onclick = () => { const u = new URL(location.href); if (OUT) u.searchParams.set('carry', '0'); else u.searchParams.delete('carry'); location.href = u; }; document.querySelector('.lab')?.prepend(n); }
+window.map = { armed, tips, lessons, signs, get gun() { return gun; }, set gun(id) { arm(id); }, get prize() { return prize; }, get lying() { return lying; }, swapGun, sounds, touch, quit, settingsFrom, pressable, fightWith: (p) => caught(state.enemies.find((q) => q.place === p)), kit, kitPick, backdrop, juice, pickTrinket, get worn() { return worn; }, set worn(v) { worn = v; kit.set(worn); }, ui, over, view, menu, saved, newRun, firstPage, toPage, get bag() { return bag; }, boss, ending, won, evidence, fallen, stand, carry, actor, get state() { return state; }, get world() { return world; }, get land() { return land; }, get things() { return things; }, get run() { return run; }, settle, shoot, takeOut, wake, brew, finish, timeOut, photo, slots, pockets, pocket, look, commands, go, tap, use, back, project, turn: turnBy, yaw: () => yawTo, mode: () => mode, against: () => against, hp: () => hp, setHp, count, guest, info: () => renderer.info.render, near: () => near, channel: () => channel };
+window.carry = OUT ? { get haul() { return run.haul; }, door, go: carryGo, out: carryOut, woken } : null;
 requestAnimationFrame(frame); setTimeout(loadGuest, 2500); window.sketchReady = true; arrived(); document.querySelector('.wait')?.remove(); window.clipStep = () => {};

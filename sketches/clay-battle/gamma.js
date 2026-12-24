@@ -93,6 +93,8 @@ const GAMMAS = {
     title: { one: '#0b0d18', two: '#4c0c1c', side: '#8e0e18', line: '#eceedd', light: '#7f97c8' }, print: 4 },
 };
 for (const g of Object.values(GAMMAS)) for (const n in g.places) g.places[n] = place(g.places[n]);
+// a foe of foes.js brings his own paints (newscenes.js): `by` is asked for each colouring and gives his roles and their paints
+export function addPaints(who, by) { for (const n in GAMMAS) GAMMAS[n].foes[who] = by(GAMMAS[n], n); }
 // what the address asks for, or what was chosen in Settings; LOOKS: the four of them in the order they lie there, and what is typed under each
 export const LOOKS = [['peach', 'Twilight'], ['deco', 'Noir'], ['night', 'Spooky'], ['hell', 'Cursed']], GAMMA_NAME = [params.get('gamma'), chosen('gamma'), 'deco'].find((n) => GAMMAS[n]), GAMMA = GAMMAS[GAMMA_NAME];
 

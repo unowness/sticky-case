@@ -1,0 +1,967 @@
+{
+ "movers": {
+  "size": [
+   976,
+   1250
+  ],
+  "tall": 1.1133,
+  "fit": [
+   0.8083,
+   0.0179,
+   0.8982,
+   0.0953
+  ],
+  "more": "break",
+  "dye": {
+   "role": [
+    "black",
+    "dark",
+    "dark2",
+    "olive",
+    "brown",
+    "brown2",
+    "brown3",
+    "brown4",
+    "cream",
+    "cream2",
+    "cream3",
+    "ground",
+    "hot",
+    "sour",
+    "cold",
+    "hot",
+    "dusk",
+    "flame",
+    "fire",
+    "white"
+   ],
+   "raw": [
+    "#030302",
+    "#1d1b19",
+    "#2f2d2b",
+    "#434539",
+    "#6c5545",
+    "#8e6021",
+    "#7b6553",
+    "#8c8375",
+    "#bdaa8f",
+    "#e5d1b2",
+    "#f6e3c7",
+    "#fec10d",
+    "#fd2204",
+    "#98d310",
+    "#326fea",
+    "#fd2204",
+    "#7f40ca",
+    "#f9a422",
+    "#fe7310",
+    "#fdfcf8"
+   ]
+  },
+  "paints": {
+   "peach": {
+    "black": "#1a1230",
+    "dark": "#271834",
+    "dark2": "#38223b",
+    "olive": "#818958",
+    "brown": "#af7045",
+    "brown2": "#cb8e39",
+    "brown3": "#bc8253",
+    "brown4": "#caaf85",
+    "cream": "#f6dac1",
+    "cream2": "#fff0dc",
+    "cream3": "#fff0dc"
+   },
+   "deco": {
+    "black": "#120e1e",
+    "dark": "#1c1427",
+    "dark2": "#291d35",
+    "olive": "#6d744c",
+    "brown": "#99623c",
+    "brown2": "#b57e33",
+    "brown3": "#a6734a",
+    "brown4": "#b39c78",
+    "cream": "#ebd3b0",
+    "cream2": "#f6e9cf",
+    "cream3": "#f6e9cf"
+   },
+   "night": {
+    "black": "#0e1634",
+    "dark": "#15193a",
+    "dark2": "#201e44",
+    "olive": "#767e4e",
+    "brown": "#a46438",
+    "brown2": "#c2822b",
+    "brown3": "#b27646",
+    "brown4": "#c0a57a",
+    "cream": "#eaddb7",
+    "cream2": "#f8efd6",
+    "cream3": "#f8efd6"
+   },
+   "hell": {
+    "black": "#07080c",
+    "dark": "#120e16",
+    "dark2": "#1f1622",
+    "olive": "#5e614d",
+    "brown": "#856753",
+    "brown2": "#a17f50",
+    "brown3": "#917660",
+    "brown4": "#9f9380",
+    "cream": "#d2d3ad",
+    "cream2": "#eeeed2",
+    "cream3": "#eeeed2"
+   }
+  },
+  "map": [
+   358,
+   507
+  ]
+ },
+ "toads": {
+  "size": [
+   970,
+   1250
+  ],
+  "tall": 1.0733,
+  "fit": [
+   0.9193,
+   0.0387,
+   0.9317,
+   0.0616
+  ],
+  "blow": [
+   1205,
+   1250
+  ],
+  "more": "toppled",
+  "dye": {
+   "role": [
+    "black",
+    "yellow",
+    "yellow2",
+    "red",
+    "yellow3",
+    "blue",
+    "grey",
+    "blue2",
+    "cream",
+    "teal",
+    "cream2",
+    "cream3",
+    "ground",
+    "hot",
+    "sour",
+    "cold",
+    "hot",
+    "dusk",
+    "flame",
+    "fire",
+    "white"
+   ],
+   "raw": [
+    "#020101",
+    "#37311d",
+    "#665d2a",
+    "#b61f1f",
+    "#a38d2c",
+    "#3d86b6",
+    "#8c8180",
+    "#5ea3cd",
+    "#ba9485",
+    "#90c7e2",
+    "#d3c8b3",
+    "#ebdec1",
+    "#f9c207",
+    "#fd1e05",
+    "#99db13",
+    "#2b7ff5",
+    "#fd1c05",
+    "#9351aa",
+    "#f9a422",
+    "#fe7310",
+    "#fdfcf8"
+   ]
+  },
+  "paints": {
+   "peach": {
+    "black": "#1a1230",
+    "yellow": "#796522",
+    "yellow2": "#a9972f",
+    "red": "#e94141",
+    "yellow3": "#dbbe3d",
+    "blue": "#41a6e9",
+    "grey": "#c1bae0",
+    "blue2": "#46b5f9",
+    "cream": "#f5d8bf",
+    "teal": "#63ccff",
+    "cream2": "#fce8d2",
+    "cream3": "#fff0dc"
+   },
+   "deco": {
+    "black": "#120e1e",
+    "yellow": "#64541c",
+    "yellow2": "#938329",
+    "red": "#d33b3b",
+    "yellow3": "#c5ab37",
+    "blue": "#3b97d3",
+    "grey": "#b6afd9",
+    "blue2": "#40a5e3",
+    "cream": "#ead1ad",
+    "teal": "#5fc1f1",
+    "cream2": "#f2e1c4",
+    "cream3": "#f6e9cf"
+   },
+   "night": {
+    "black": "#0e1634",
+    "yellow": "#6e5a18",
+    "yellow2": "#9f8c23",
+    "red": "#e13131",
+    "yellow3": "#d3b42e",
+    "blue": "#319be1",
+    "grey": "#c6c1e0",
+    "blue2": "#35aaf2",
+    "cream": "#e9dbb4",
+    "teal": "#56c7ff",
+    "cream2": "#f3e8cb",
+    "cream3": "#f8efd6"
+   },
+   "hell": {
+    "black": "#07080c",
+    "yellow": "#534a2b",
+    "yellow2": "#807640",
+    "red": "#ff3a34",
+    "yellow3": "#b1a159",
+    "blue": "#6099bf",
+    "grey": "#afacbc",
+    "blue2": "#68a9d0",
+    "cream": "#cfd1aa",
+    "teal": "#8bc3df",
+    "cream2": "#e4e4c5",
+    "cream3": "#eeeed2"
+   }
+  },
+  "map": [
+   388,
+   506
+  ]
+ },
+ "angler": {
+  "size": [
+   971,
+   1250
+  ],
+  "tall": 1.0138,
+  "fit": [
+   0.8399,
+   0.0349,
+   0.9864,
+   0.0068
+  ],
+  "blow": [
+   1079,
+   1250
+  ],
+  "more": "catch",
+  "dye": {
+   "role": [
+    "black",
+    "dark",
+    "red",
+    "yellow",
+    "red2",
+    "yellow2",
+    "brown",
+    "grey",
+    "cream",
+    "cream2",
+    "cream3",
+    "ground",
+    "hot",
+    "sour",
+    "cold",
+    "hot",
+    "dusk",
+    "flame",
+    "fire",
+    "white"
+   ],
+   "raw": [
+    "#040402",
+    "#292820",
+    "#53100e",
+    "#464631",
+    "#9f1b1c",
+    "#545440",
+    "#8e6b3b",
+    "#818585",
+    "#b3a185",
+    "#caba9e",
+    "#ede7d6",
+    "#fdc919",
+    "#fa1d01",
+    "#9ed020",
+    "#3375e9",
+    "#fa1e01",
+    "#883fb0",
+    "#f9a422",
+    "#fe7310",
+    "#fdfcf8"
+   ]
+  },
+  "paints": {
+   "peach": {
+    "black": "#1a1230",
+    "dark": "#331f39",
+    "red": "#972e2a",
+    "yellow": "#8a8a41",
+    "red2": "#d83d3e",
+    "yellow2": "#989855",
+    "brown": "#cb8e39",
+    "grey": "#b1dbc6",
+    "cream": "#f3d3b9",
+    "cream2": "#f9e2cb",
+    "cream3": "#fff0dc"
+   },
+   "deco": {
+    "black": "#120e1e",
+    "dark": "#251a31",
+    "red": "#822724",
+    "yellow": "#757538",
+    "red2": "#c23637",
+    "yellow2": "#83834a",
+    "brown": "#b57e33",
+    "grey": "#a5d4bc",
+    "cream": "#e8cda6",
+    "cream2": "#efdcbc",
+    "cream3": "#f6e9cf"
+   },
+   "night": {
+    "black": "#0e1634",
+    "dark": "#1d1c41",
+    "red": "#8c221f",
+    "yellow": "#7f7f37",
+    "red2": "#cf2e2f",
+    "yellow2": "#8d8d4a",
+    "brown": "#c2822b",
+    "grey": "#b8dbc9",
+    "cream": "#e6d7ae",
+    "cream2": "#efe4c3",
+    "cream3": "#f8efd6"
+   },
+   "hell": {
+    "black": "#07080c",
+    "dark": "#1b141f",
+    "red": "#b82a26",
+    "yellow": "#626243",
+    "red2": "#ff3a34",
+    "yellow2": "#6f6f52",
+    "brown": "#a17f50",
+    "grey": "#a6b8af",
+    "cream": "#c9cba1",
+    "cream2": "#ddddbb",
+    "cream3": "#eeeed2"
+   }
+  },
+  "map": [
+   337,
+   507
+  ]
+ },
+ "nurse": {
+  "size": [
+   1238,
+   1250
+  ],
+  "tall": 1.0139,
+  "fit": [
+   0.6536,
+   0.1295,
+   0.9863,
+   0.0071
+  ],
+  "blow": [
+   1250,
+   1243
+  ],
+  "more": "fed",
+  "dye": {
+   "role": [
+    "black",
+    "red",
+    "dark",
+    "dark2",
+    "grey",
+    "grey2",
+    "grey3",
+    "grey4",
+    "cream",
+    "cream2",
+    "cream3",
+    "ground",
+    "hot",
+    "sour",
+    "cold",
+    "hot",
+    "dusk",
+    "flame",
+    "fire",
+    "white"
+   ],
+   "raw": [
+    "#040303",
+    "#4d1616",
+    "#322c2e",
+    "#4c4741",
+    "#625d55",
+    "#746c65",
+    "#7e7871",
+    "#a49d91",
+    "#c6bba9",
+    "#eddecc",
+    "#f6ede0",
+    "#fdc40f",
+    "#f42209",
+    "#99cd27",
+    "#2d6ed3",
+    "#f3220a",
+    "#7a3fa6",
+    "#f9a422",
+    "#fe7310",
+    "#fdfcf8"
+   ]
+  },
+  "paints": {
+   "peach": {
+    "black": "#1a1230",
+    "red": "#912929",
+    "dark": "#3b233c",
+    "dark2": "#4a2c44",
+    "grey": "#9191bf",
+    "grey2": "#9c9cce",
+    "grey3": "#a2a2d6",
+    "grey4": "#b7b7f0",
+    "cream": "#f8e0c8",
+    "cream2": "#fff0dc",
+    "cream3": "#fff0dc"
+   },
+   "deco": {
+    "black": "#120e1e",
+    "red": "#7c2323",
+    "dark": "#2b1e37",
+    "dark2": "#362644",
+    "grey": "#8585b9",
+    "grey2": "#9090c8",
+    "grey3": "#9595cf",
+    "grey4": "#a8a8e9",
+    "cream": "#eed9b8",
+    "cream2": "#f6e9cf",
+    "cream3": "#f6e9cf"
+   },
+   "night": {
+    "black": "#0e1634",
+    "red": "#861e1e",
+    "dark": "#211f46",
+    "dark2": "#2a2450",
+    "grey": "#9999bf",
+    "grey2": "#a5a5ce",
+    "grey3": "#ababd6",
+    "grey4": "#c0c0f0",
+    "cream": "#eee1c0",
+    "cream2": "#f8efd6",
+    "cream3": "#f8efd6"
+   },
+   "hell": {
+    "black": "#07080c",
+    "red": "#b12925",
+    "dark": "#201724",
+    "dark2": "#2a1e2e",
+    "grey": "#8d8da0",
+    "grey2": "#9898ad",
+    "grey3": "#9e9eb3",
+    "grey4": "#b2b2ca",
+    "cream": "#d9dab7",
+    "cream2": "#eeeed2",
+    "cream3": "#eeeed2"
+   }
+  },
+  "map": [
+   332,
+   507
+  ]
+ },
+ "dentist": {
+  "size": [
+   1012,
+   1250
+  ],
+  "tall": 1.0133,
+  "fit": [
+   0.9634,
+   0.0285,
+   0.9868,
+   0.0066
+  ],
+  "blow": [
+   1210,
+   1250
+  ],
+  "more": "next",
+  "dye": {
+   "role": [
+    "black",
+    "dark",
+    "brown",
+    "brown2",
+    "grey",
+    "grey2",
+    "grey3",
+    "brown3",
+    "cream",
+    "white",
+    "ground",
+    "hot",
+    "sour",
+    "cold",
+    "hot",
+    "dusk",
+    "flame",
+    "fire"
+   ],
+   "raw": [
+    "#020202",
+    "#221e1b",
+    "#4b3123",
+    "#574e47",
+    "#637067",
+    "#859386",
+    "#97b2a5",
+    "#e8b751",
+    "#e6d5bb",
+    "#faf8f5",
+    "#fdc621",
+    "#fa2008",
+    "#a5d914",
+    "#2a8ef1",
+    "#fa2008",
+    "#8d46b6",
+    "#f9a422",
+    "#fe7310"
+   ]
+  },
+  "paints": {
+   "peach": {
+    "black": "#1a1230",
+    "dark": "#2c1b36",
+    "brown": "#8f4c28",
+    "brown2": "#9b7b62",
+    "grey": "#60cbb0",
+    "grey2": "#6ce5c7",
+    "grey3": "#76f9d9",
+    "brown3": "#ffc347",
+    "cream": "#fff0dc",
+    "white": "#fffef8"
+   },
+   "deco": {
+    "black": "#120e1e",
+    "dark": "#20172c",
+    "brown": "#7a4122",
+    "brown2": "#866b56",
+    "grey": "#4bc4a6",
+    "grey2": "#55debc",
+    "grey3": "#5df2cd",
+    "brown3": "#f5bc45",
+    "cream": "#f6e9cf",
+    "white": "#fffef8"
+   },
+   "night": {
+    "black": "#0e1634",
+    "dark": "#191a3d",
+    "brown": "#84411d",
+    "brown2": "#907057",
+    "grey": "#71cbb4",
+    "grey2": "#80e5cc",
+    "grey3": "#8cf9de",
+    "brown3": "#ffbe38",
+    "cream": "#f8efd6",
+    "white": "#fffef8"
+   },
+   "hell": {
+    "black": "#07080c",
+    "dark": "#17111a",
+    "brown": "#674533",
+    "brown2": "#72645a",
+    "grey": "#7daa9f",
+    "grey2": "#8dc0b4",
+    "grey3": "#9ad2c4",
+    "brown3": "#e3be71",
+    "cream": "#eeeed2",
+    "white": "#fffef8"
+   }
+  },
+  "map": [
+   404,
+   508
+  ]
+ },
+ "closet": {
+  "size": [
+   1127,
+   1250
+  ],
+  "tall": 1.1333,
+  "fit": [
+   0.8749,
+   0.1185,
+   0.8824,
+   0.1118
+  ],
+  "blow": [
+   1237,
+   1250
+  ],
+  "more": "fed",
+  "dye": {
+   "role": [
+    "black",
+    "red",
+    "red2",
+    "red3",
+    "brown",
+    "brown2",
+    "brown3",
+    "brown4",
+    "cream",
+    "cream2",
+    "ground",
+    "hot",
+    "sour",
+    "cold",
+    "hot",
+    "dusk",
+    "flame",
+    "fire",
+    "white"
+   ],
+   "raw": [
+    "#010101",
+    "#1c0c0e",
+    "#371b1e",
+    "#4d1e25",
+    "#624f45",
+    "#8c624a",
+    "#85786d",
+    "#ad9c8f",
+    "#ccbcac",
+    "#e3d3c7",
+    "#fcc604",
+    "#f5150f",
+    "#a5d408",
+    "#377ddc",
+    "#f4150f",
+    "#7f38b1",
+    "#f9a422",
+    "#fe7310",
+    "#fdfcf8"
+   ]
+  },
+  "paints": {
+   "peach": {
+    "black": "#1a1230",
+    "red": "#53171f",
+    "red2": "#79222b",
+    "red3": "#912938",
+    "brown": "#a66d50",
+    "brown2": "#ca6d38",
+    "brown3": "#c49d7d",
+    "brown4": "#e3b592",
+    "cream": "#fae3cd",
+    "cream2": "#fff0dc"
+   },
+   "deco": {
+    "black": "#120e1e",
+    "red": "#421318",
+    "red2": "#641c24",
+    "red3": "#7c2330",
+    "brown": "#905f46",
+    "brown2": "#b36132",
+    "brown3": "#ae8d70",
+    "brown4": "#cca586",
+    "cream": "#f0ddbe",
+    "cream2": "#f6e9cf"
+   },
+   "night": {
+    "black": "#0e1634",
+    "red": "#491017",
+    "red2": "#6e1821",
+    "red3": "#861e2d",
+    "brown": "#9b6244",
+    "brown2": "#c0612a",
+    "brown3": "#ba9372",
+    "brown4": "#daab87",
+    "cream": "#f0e5c5",
+    "cream2": "#f8efd6"
+   },
+   "hell": {
+    "black": "#07080c",
+    "red": "#6b1918",
+    "red2": "#962320",
+    "red3": "#b12925",
+    "brown": "#7c6255",
+    "brown2": "#9f6f54",
+    "brown3": "#9a8879",
+    "brown4": "#b9a393",
+    "cream": "#dedfbe",
+    "cream2": "#eeeed2"
+   }
+  },
+  "map": [
+   454,
+   505
+  ]
+ },
+ "moon": {
+  "size": [
+   890,
+   1250
+  ],
+  "tall": 1.2533,
+  "fit": [
+   0.8961,
+   0.0075,
+   0.7979,
+   0.1968
+  ],
+  "rise": 0.24,
+  "blow": [
+   869,
+   1250
+  ],
+  "more": "rope",
+  "dye": {
+   "role": [
+    "black",
+    "dark",
+    "dark2",
+    "brown",
+    "brown2",
+    "brown3",
+    "brown4",
+    "brown5",
+    "yellow",
+    "cream",
+    "cream2",
+    "cream3",
+    "ground",
+    "hot",
+    "sour",
+    "cold",
+    "hot",
+    "dusk",
+    "flame",
+    "fire",
+    "white"
+   ],
+   "raw": [
+    "#020201",
+    "#1d1916",
+    "#383533",
+    "#5b3521",
+    "#66533f",
+    "#836642",
+    "#a6853b",
+    "#877d6f",
+    "#d8b760",
+    "#b5a896",
+    "#e6d5bd",
+    "#eee1d2",
+    "#fdc919",
+    "#fc2007",
+    "#a2c716",
+    "#1e7ae2",
+    "#fc2107",
+    "#804ba5",
+    "#f9a422",
+    "#fe7310",
+    "#fdfcf8"
+   ]
+  },
+  "paints": {
+   "peach": {
+    "black": "#1a1230",
+    "dark": "#271834",
+    "dark2": "#3f263f",
+    "brown": "#9f542d",
+    "brown2": "#a9753e",
+    "brown3": "#c28436",
+    "brown4": "#deac3e",
+    "brown5": "#c6a87f",
+    "yellow": "#ffcd47",
+    "cream": "#f4d4bb",
+    "cream2": "#fff0dc",
+    "cream3": "#fff0dc"
+   },
+   "deco": {
+    "black": "#120e1e",
+    "dark": "#1c1427",
+    "dark2": "#2e213b",
+    "brown": "#894926",
+    "brown2": "#936636",
+    "brown3": "#ac7530",
+    "brown4": "#c79b38",
+    "brown5": "#af9672",
+    "yellow": "#ebbc42",
+    "cream": "#e8cea8",
+    "cream2": "#f6e9cf",
+    "cream3": "#f6e9cf"
+   },
+   "night": {
+    "black": "#0e1634",
+    "dark": "#15193a",
+    "dark2": "#242049",
+    "brown": "#944921",
+    "brown2": "#9f6931",
+    "brown3": "#b97829",
+    "brown4": "#d5a22f",
+    "brown5": "#bc9e73",
+    "yellow": "#f9c437",
+    "cream": "#e7d8b0",
+    "cream2": "#f8efd6",
+    "cream3": "#f8efd6"
+   },
+   "hell": {
+    "black": "#07080c",
+    "dark": "#120e16",
+    "dark2": "#231927",
+    "brown": "#764f3b",
+    "brown2": "#80674d",
+    "brown3": "#98764d",
+    "brown4": "#b3985a",
+    "brown5": "#9b8e7b",
+    "yellow": "#d8ba6c",
+    "cream": "#cbcca4",
+    "cream2": "#eeeed2",
+    "cream3": "#eeeed2"
+   }
+  },
+  "map": [
+   407,
+   508
+  ]
+ },
+ "judge": {
+  "size": [
+   1200,
+   1250
+  ],
+  "tall": 1.1136,
+  "fit": [
+   0.9514,
+   0.0063,
+   0.898,
+   0.0959
+  ],
+  "blow": [
+   1170,
+   1250
+  ],
+  "more": "order",
+  "dye": {
+   "role": [
+    "black",
+    "dark",
+    "red",
+    "brown",
+    "grey",
+    "grey2",
+    "grey3",
+    "brown2",
+    "cream",
+    "cream2",
+    "ground",
+    "hot",
+    "sour",
+    "cold",
+    "hot",
+    "dusk",
+    "flame",
+    "fire",
+    "white"
+   ],
+   "raw": [
+    "#040403",
+    "#232120",
+    "#47322c",
+    "#5e4c43",
+    "#716159",
+    "#81726d",
+    "#94827a",
+    "#e5ad5d",
+    "#c8b098",
+    "#e3d2c4",
+    "#fcb612",
+    "#f91a01",
+    "#94d213",
+    "#2574df",
+    "#f81a01",
+    "#813dad",
+    "#f9a422",
+    "#fe7310",
+    "#fdfcf8"
+   ]
+  },
+  "paints": {
+   "peach": {
+    "black": "#1a1230",
+    "dark": "#2d1c36",
+    "red": "#8b4633",
+    "brown": "#a26b50",
+    "grey": "#a79bcb",
+    "grey2": "#b1a4d8",
+    "grey3": "#bcaee6",
+    "brown2": "#ffb347",
+    "cream": "#f9e1ca",
+    "cream2": "#fff0dc"
+   },
+   "deco": {
+    "black": "#120e1e",
+    "dark": "#21182c",
+    "red": "#763c2b",
+    "brown": "#8c5d46",
+    "grey": "#9c8ec5",
+    "grey2": "#a597d1",
+    "grey3": "#b0a0df",
+    "brown2": "#f3ab44",
+    "cream": "#eedaba",
+    "cream2": "#f6e9cf"
+   },
+   "night": {
+    "black": "#0e1634",
+    "dark": "#191b3d",
+    "red": "#803b28",
+    "brown": "#976044",
+    "grey": "#ada3cb",
+    "grey2": "#b7add8",
+    "grey3": "#c3b8e6",
+    "brown2": "#ffad38",
+    "cream": "#efe2c1",
+    "cream2": "#f8efd6"
+   },
+   "hell": {
+    "black": "#07080c",
+    "dark": "#17111b",
+    "red": "#63453c",
+    "brown": "#786053",
+    "grey": "#9b96ab",
+    "grey2": "#a5a0b5",
+    "grey3": "#afaac1",
+    "brown2": "#e1b270",
+    "cream": "#dbdcb9",
+    "cream2": "#eeeed2"
+   }
+  },
+  "map": [
+   515,
+   505
+  ]
+ }
+}

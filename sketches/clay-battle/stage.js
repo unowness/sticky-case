@@ -52,9 +52,10 @@ export async function makeStage(W, H, first, mirror) {
     l.swap = (b) => { const more = b.more || 0, sheet = new THREE.PlaneGeometry(b.w * (1 + more), b.h, 10, 13).translate(b.w * more / 2, b.h / 2, 0); if (more) { const u = sheet.attributes.uv; for (let n = 0; n < u.count; n++) u.setX(n, u.getX(n) * (1 + more)); } geo.copy(sheet); for (const k in maps) delete maps[k]; Object.assign(maps, b.maps); Object.assign(l, { x: b.x + b.w / 2, y: b.y + b.h, w: b.w, h: b.h, turnAt: 0 }); for (const m of l.mats) m.userData.roles = b.roles; l.show(Object.keys(b.maps)[0]); };
     layers.push(l); return l;
   }
-  // every fight's sheets, read once
-  const boards = {}; await Promise.all(Object.entries(SCENES).map(async ([id, s]) => {
-    const a = (n) => `art/${n}.webp`, [sky, low, moon, far, ground, wait, hit] = await Promise.all([...['open', 'low', 'moon', 'far', 'ground'].map((n) => a(`${s.place}-${n}`)), ...s.foe.cels].map((p) => load(p))), ratio = (m) => m.image.height / m.image.width;
+  // every fight's sheets, read once; a scene marked `late` (newscenes.js: a foe whom a run may never meet) is read when it is first asked for (api.ready), and a country's own five
+  // sheets are read once for all who are met in it
+  const boards = {}, lands = {}, land = (p) => lands[p] ||= load(p).catch((e) => { delete lands[p]; throw e; }), board = async ([id, s]) => {
+    const a = (n) => `art/${n}.webp`, [sky, low, moon, far, ground, wait, hit] = await Promise.all([...['open', 'low', 'moon', 'far', 'ground'].map((n) => land(a(`${s.place}-${n}`))), ...s.foe.cels.map((p) => load(p))]), ratio = (m) => m.image.height / m.image.width;
     const f = s.foe, my = MOUND[1] - (s.up || 0), gh = (H + 10 - my) / (1 - s.ground[2]), fw = f.h * f.size[0] / f.size[1];
     const roles = f.lift ? f.lift.map(([from, to]) => [from, () => to]) : FOE, [x, y, w, h] = s.strike.box, strike = await load(s.strike.cel);
     boards[id] = { strike: { maps: { strike }, roles, x, y, w, h }, sky: { maps: { sky: endless(sky) }, roles: [], x: W / 2 - 310, y: -6, w: 620, h: 620 * ratio(sky) }, ...Object.fromEntries(Object.entries({ low: endless(low), moon, far }).map(([n, map]) => { const [x, y, w, h] = SKY[s.place][n], sh = 620 * ratio(sky); if (n === 'moon') { const [mx, my, mk] = FRAME.moon, mw = w * 620 * mk, mh = h * sh * mk; return [n, { maps: { [n]: map }, roles: [], x: W / 2 - 310 + (x + w / 2) * 620 - mw / 2 + mx, y: -6 + (y + h / 2) * sh - mh / 2 + my, w: mw, h: mh }]; } return [n, { maps: { [n]: map }, roles: [], x: W / 2 - 310 + x * 620, y: -6 + (y + (n === 'low' ? 0.47 : 0)) * sh, w: w * 620, h: h * sh }]; })), ground: { maps: { ground: endless(ground) }, roles: [], more: MORE, x: s.ground[0], y: H + 10 - gh, w: s.ground[1], h: gh },
@@ -65,7 +66,7 @@ export async function makeStage(W, H, first, mirror) {
       for (const bd of [b.foe, b.strike]) { const o = { pts: bd.w, from: [bd.x + bd.w / 2, bd.y + bd.h / 2], to, place: s.place };
         for (const t of Object.values(bd.maps)) await glue(lift(t, bd.roles, bd.w * FINE), o);
         bd.roles = []; } }
-  }));
+  }; await Promise.all(Object.entries(SCENES).filter(([id, s]) => !s.late || id === first).map(board));
   // the last fight has no place, only patterns
   const pattern = makePattern(W, H), nowhere = pattern.mesh; nowhere.visible = false; scene.add(nowhere);
   const under = new THREE.Mesh(new THREE.CircleGeometry(1, 26), new THREE.MeshBasicMaterial({ color: '#0c0a12', transparent: true, opacity: 0.6, depthTest: false, side: THREE.DoubleSide })); under.position.set(SET.at[0] - 4, -SET.foot, 0); under.renderOrder = 5.5; under.visible = false; scene.add(under);
@@ -132,5 +133,6 @@ export async function makeStage(W, H, first, mirror) {
     bare(on) { blank.visible = on; for (const l of [sky, moon, far, ground]) l.g.visible = !on && !api.boss; low.g.visible = !on && api.bared > 0 && !api.boss; },
     beat(b) { for (const m of paints) if (m.uniforms?.beat) m.uniforms.beat.value = b; },
     prepare(r) { r.setRenderTarget(tv.rt); r.clear(); r.render(tv.scene, tv.camera); } };
-  api.use(first); return api;
+  const asked = {}; api.has = (id) => !!boards[id] && !asked[id]?.busy; api.ready = (id) => asked[id] ||= boards[id] ? Promise.resolve() : Object.assign(Promise.all([board([id, SCENES[id]]), tv.ready(SCENES[id])]).then(() => { asked[id].busy = false; }, (e) => { delete asked[id]; delete boards[id]; throw e; }), { busy: true });      // a late scene's board and its faces; what did not come is forgotten, so that it can be asked for anew
+  await tv.ready(SCENES[first]); api.use(first); return api;
 }

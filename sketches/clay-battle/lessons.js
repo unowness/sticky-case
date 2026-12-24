@@ -5,12 +5,16 @@ export const NEED = { shoot: 1, throw: 1, glint: 2, reload: 2, drink: 1, swap: 1
 const MOST = { glint: 8, throw: 6, drink: 6, swap: 4 };      // whoever has seen it for so many moves and did not want it is left in peace
 
 const KEY = 'sticky-case.clay.lessons', none = { getItem: () => null, setItem() {} };
-// `store`: where it is kept, as the browser keeps things; `afresh`: as if he had never played
+// What is known, kept under `key`: a thing is known once it is done `need` times, or was seen `most` times and not wanted. `store`: where it is kept, as the browser keeps things; `afresh`: as if he had never played
+function makeKnown(store, afresh, key, need, most) {
+  const is = { v: 1, done: {}, seen: {} }; try { const d = afresh ? null : JSON.parse(store.getItem(key)); if (d?.v === 1) for (const list of ['done', 'seen']) for (const k in need) if (d[list]?.[k] > 0) is[list][k] = d[list][k]; } catch { /* nothing to read */ }
+  const keep = () => { try { store.setItem(key, JSON.stringify(is)); } catch { /* a closed window keeps nothing */ } }, count = (list, k) => { is[list][k] = (is[list][k] || 0) + 1; keep(); };
+  const known = (k) => (is.done[k] || 0) >= need[k] || (is.seen[k] || 0) >= (most[k] || Infinity);
+  return { known, done(k) { if (!known(k)) count('done', k); }, seen(k) { if (k && !known(k)) count('seen', k); } };
+}
 export function makeLessons(store = none, afresh = false) {
-  const is = { v: 1, done: {}, seen: {} }; try { const d = afresh ? null : JSON.parse(store.getItem(KEY)); if (d?.v === 1) for (const list of ['done', 'seen']) for (const k in NEED) if (d[list]?.[k] > 0) is[list][k] = d[list][k]; } catch { /* nothing to read */ }
-  const keep = () => { try { store.setItem(KEY, JSON.stringify(is)); } catch { /* a closed window keeps nothing */ } }, count = (list, k) => { is[list][k] = (is[list][k] || 0) + 1; keep(); };
-  const known = (k) => (is.done[k] || 0) >= NEED[k] || (is.seen[k] || 0) >= (MOST[k] || Infinity);
-  return { known, done(k) { if (!known(k)) count('done', k); }, seen(k) { if (k && !known(k)) count('seen', k); },
+  const l = makeKnown(store, afresh, KEY, NEED, MOST), { known } = l;
+  return { ...l,
     // `dart`: one lies before the hammer; `dry`: he has just pulled the trigger on nothing; `kind`: what is in his hand; `drink`: it can be drunk, `thirst`: he needs it; `bane`: what the foe cannot stand waits on the ring; `glint`: a glint comes over the drum in this fight (sign.js); `quick`: a plain tap hits: with the cork rifle it does not, so there he is told of the glint first
     next({ dart, dry, kind, drink, thirst, bane, glint = true, quick = true }) {
       if (!dart) return dry || !known('reload') ? 'reload' : null;
@@ -19,5 +23,22 @@ export function makeLessons(store = none, afresh = false) {
       if (bane && !known('swap')) return 'swap';
       if (kind && !known('throw')) return 'throw';
       return !glint || known('glint') ? null : 'glint';
+    } };
+}
+
+// The map teaches its things as the fight does (the owner, 2026-12-24: «надо как-то учить, как применять предметы на карте»), each once: `drink`, when a drink would do him good and none of it is wasted; `coffee`, when he is
+// whole and has a cup; `fling`, when a stone or a skull has just come into its pocket. Kept apart from what the fight has taught, for the two pages are open side by side and each writes its own whole.
+export const MAP_NEED = { drink: 1, coffee: 1, fling: 1 }, TIP = { first: 2, shows: 7, rests: 12 };      // seconds on the way before the first one and after anything that broke in, how long one stands, how long till the next. guess: the numbers
+// what each says (../cel-walk/tips.js types it over the pocket), two lines of ten signs at most, as over the hand in a fight; `n`: how much the drink heals
+export const MAP_SAYS = { drink: (n) => ['Tap it:', `heals ${n}`], coffee: () => ['Tap it:', 'run faster'], fling: () => ['Tap to', 'throw out'] };
+const MAP_KEY = 'sticky-case.clay.lessons.map', MAP_MOST = { drink: 3, coffee: 3, fling: 3 };
+export function makeMapLessons(store = none, afresh = false) {
+  const l = makeKnown(store, afresh, MAP_KEY, MAP_NEED, MAP_MOST); let now = null, t = 0, rest = TIP.first; const end = (s) => { now = null; t = 0; rest = s; };
+  return { ...l, get now() { return now; },
+    done(k) { l.done(k); if (now === k) end(TIP.first); },
+    // which one stands there now, or none. `free`: he goes his way and nothing else is said or after him; `wants`: which of them would be of use this very moment
+    tick(dt, free, wants) {
+      if (!free) { end(TIP.first); return null; } if (now && !wants[now]) end(0); if (now) { if ((t += dt) >= TIP.shows) { l.seen(now); end(TIP.rests); } return now; }
+      if ((rest -= dt) <= 0) now = Object.keys(MAP_NEED).find((k) => wants[k] && !l.known(k)) || null; return now;
     } };
 }

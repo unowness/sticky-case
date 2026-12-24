@@ -4,6 +4,7 @@ const FOES = {                                    // pitch of the throat, Hz; ho
   garden: { pitch: 215, shake: 6.5, far: 0.04, mouth: 1.0, grit: 5 }, gate: { pitch: 128, shake: 4.5, far: 0.03, mouth: 0.84, grit: 8 },
   clocks: { pitch: 460, shake: 17, far: 0.13, mouth: 1.3, grit: 6 }, hollow: { pitch: 540, shake: 5.6, far: 0.06, mouth: 1.16, grit: 2 } };
 const OPEN_A = [[760, 1, 7], [1180, 0.62, 8], [2650, 0.3, 10], [3450, 0.16, 11]], LOUD = 0.13;
+export const lend = (who, from) => { FOES[who] ||= FOES[from]; };      // a foe with no voice of his own cries in another's (newscenes.js: one of the nine, in his home's master's)
 
 export function cryInto(ctx, to, who, at, long) {
   const f = FOES[who] || FOES.garden, end = at + long, node = (n, o) => Object.assign(n, o), param = (p, list) => { list.forEach(([t, v], k) => p[k ? 'linearRampToValueAtTime' : 'setValueAtTime'](v, at + t * long)); };

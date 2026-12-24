@@ -8,8 +8,10 @@ const FACE = [['#6a5d61', (p) => p.coat], ['#615a42', (p) => p.foe], ['#0b0a0a',
 export async function makeTv() {
   const tv = { who: null, scene: new THREE.Scene(), camera: new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -1, 1), rt: new THREE.WebGLRenderTarget(112, 88, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), maps: {} };
   const files = Object.fromEntries(['me-calm', 'me-fire', 'me-scared', 'foe-grin', 'foe-hit', 'foe-mad'].map((n) => [n, `${CEL}${n}.webp`])); for (const n of ['me-proud', 'me-weak', 'me-mad', 'me-dizzy', 'me-sleep', 'me-find', 'me-drink', 'me-late', 'me-look', 'foe-scared', 'foe-burnt', 'clock-mad']) files[n] = `art/tv-${n}.webp`;
-  for (const s of Object.values(SCENES)) if (s.foe.faces) for (const how of ['grin', 'hit', 'mad', 'scared', 'burnt', ...(s.boss ? ['calm'] : [])]) files[`${s.foe.faces}-${how}`] = `art/tv-${s.foe.faces}-${how}.webp`;
-  await Promise.all(Object.entries(files).map(async ([n, f]) => { tv.maps[n] = await load(f); }));
+  const faces = (s) => (s.foe.faces ? ['grin', 'hit', 'mad', 'scared', 'burnt', ...(s.boss ? ['calm'] : []), ...(s.foe.more || [])].map((how) => [`${s.foe.faces}-${how}`, s.foe.oneFace || `art/tv-${s.foe.faces}-${how}.webp`]) : []);      // `oneFace`: a foe who stands in with his sketch has one for all five; `more`: the faces only he has (newscenes.js)
+  for (const s of Object.values(SCENES)) if (!s.late) Object.assign(files, Object.fromEntries(faces(s)));
+  const read = (list) => Promise.all(list.map(async ([n, f]) => { tv.maps[n] = await load(f); })), asked = {}; await read(Object.entries(files));
+  tv.ready = (s) => asked[s.foe.faces] ||= read(faces(s).filter(([n]) => !tv.maps[n])).catch((e) => { delete asked[s.foe.faces]; throw e; });      // the faces of a scene marked `late`, when he is first met: on the map as he comes near, in the fight with his board
   // `foe-hit` is whoever `who` is: the foe on the mound, the foe near on the map; his own pictures are shown as painted
   tv.show = (n) => { const who = tv.who, own = (who && n.startsWith('foe-')) || n === 'clock-mad'; tv.mat.uniforms.map.value = tv.maps[own && who ? n.replace('foe', who) : n]; tv.mat.uniforms.n.value = own ? 0 : FACE.length; };
   tv.mat = paintable(tv.maps['me-calm'], FACE, { tear: true }); tv.mat.transparent = false; tv.face = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.06), tv.mat);

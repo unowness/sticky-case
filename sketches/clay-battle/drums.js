@@ -19,7 +19,7 @@ const LOOKS = {
 
 // `ui`: the clay interface with the revolver's drum in it; `dr`: how wide a drum is
 export function makeDrums(ui, dr) {
-  const M = Object.fromEntries(['body', 'hub', 'cap', 'red', 'shaft'].map((n) => [n, clay('#888888')])), first = { g: ui.six, cups: ui.cups, n: GUNS[FIRST_GUN].holds }, made = { [FIRST_GUN]: first }; let now = first, id = FIRST_GUN, pal = null, silver = -1;
+  const M = Object.fromEntries(['body', 'hub', 'cap', 'red', 'shaft'].map((n) => [n, clay('#888888')])), first = { g: ui.six, cups: ui.cups, n: GUNS[FIRST_GUN].holds }, made = { [FIRST_GUN]: first }; let now = first, id = FIRST_GUN, pal = null, silver = -1, marked = -1, reds = -1; const swell = Array(6).fill(0);      // `swell`: how much a dart has swollen, 1 at most
   ui.glints.push(M.body, M.hub, M.cap, M.red);      // the glint runs over all of it (sign.js)
   function make(gun) {
     const n = GUNS[gun].holds, L = LOOKS[gun], [far, wide] = PLACE[n], hr = dr * wide, at = Array.from({ length: n }, (_, k) => [Math.sin(k * TAU / n) * dr * far, Math.cos(k * TAU / n) * dr * far]), g = new THREE.Group(), face = new THREE.Shape(); ui.turn.add(g);
@@ -36,9 +36,12 @@ export function makeDrums(ui, dr) {
   return {
     get id() { return id; }, get notch() { return now.n > 1 ? 360 / now.n : 60; },      // from one chamber to the next, degrees; a drum of one goes on a sixth of a turn, only to be seen to
     // another weapon under the thumb; `mark`: the chamber of the silver dart, -1: none
-    arm(gun, mark = -1) { id = gun; silver = mark; made[gun] ||= make(gun); now = made[gun]; for (const k in made) made[k].g.visible = made[k] === now; dress(); now.cups.forEach((c, k) => { if (gun === FIRST_GUN) c.children[1].material = k === silver ? ui.M.steel : ui.M.nock; else if (c.children[2]) c.children[2].visible = k === silver; }); },
-    // what is in it now; `red`: which of the roulette's are red
-    show(full, red) { now.cups.forEach((c, k) => { c.visible = full[k]; if (id === 'roulette') c.children[1].material = red[k] ? M.red : M.cap; }); },
+    arm(gun, mark = -1) { id = gun; silver = mark; marked = reds = -1; swell.fill(0); made[gun] ||= make(gun); now = made[gun]; for (const k in made) made[k].g.visible = made[k] === now; dress(); now.cups.forEach((c, k) => { if (gun === FIRST_GUN) c.children[1].material = k === silver ? ui.M.steel : ui.M.nock; else if (c.children[2]) c.children[2].visible = k === silver; }); },
+    // the dart on which the roulette's wheel has stopped stands swollen in its chamber till it flies; -1: none
+    mark(k) { marked = k; },
+    // what is in it now; `red`: which of the roulette's is red; `dt`: the time since the last frame, s. One that has just turned red, for the last red one has flown, swells for a moment to be noticed
+    show(full, red, dt = 1) { const at = GUNS[id].wheel ? red.findIndex((r, k) => r && full[k]) : -1; if (at !== reds) { if (reds >= 0 && at >= 0) swell[at] = 1; reds = at; }
+      now.cups.forEach((c, k) => { c.visible = full[k]; if (!GUNS[id].wheel) return; swell[k] += ((k === marked ? 1 : 0) - swell[k]) * (1 - Math.exp(-dt * (k === marked ? 30 : 7))); c.scale.setScalar(1 + swell[k] * 0.3); c.children[1].material = red[k] ? M.red : M.cap; }); },
     paint(p) { pal = p; dress(); },
   };
 }

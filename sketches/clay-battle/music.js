@@ -300,6 +300,7 @@ function makeRoom(ctx, to) {
 function makeGround(ctx, room) { const g = ctx.createGain(), send = ctx.createGain(); g.connect(ctx.destination); send.gain.value = SEND.step * RING; g.connect(send).connect(room.in); return { in: g, hear(name) { const v = SEND[name]; if (v !== undefined) send.gain.setTargetAtTime(v * RING, ctx.currentTime, 0.002); } }; }
 
 // For the fight's page, which has an audio clock of its own: the arena round its sounds and the cry; what it hears it tells the map's music.
+export const lend = (who, from) => { if (FIGHTS[from]) FIGHTS[who] ||= FIGHTS[from]; };      // a foe with no theme of his own is fought to another's (newscenes.js: one of the nine, to his home's master's); a name the music does not know is the television's
 export function makeSpace(host, alone) {      // `host`: the map's music, null if it has none; `alone`: the name to go by when the fight's page is open by itself
   if (host === null || !host && !named(alone)) return null; let ctx = null, room, ground;
   return { host, wake(c) { ctx = c; room = makeRoom(ctx, ctx.destination); room.be('arena'); ground = makeGround(ctx, room); return ground.in; }, hear(what, kind) { host?.hear?.(what, kind); ground?.hear(what); },

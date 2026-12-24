@@ -22,7 +22,10 @@ const FOES = {
 };
 const SAME = { white: '#fffef8', lens: '#d6f2f0', flame: '#ffd23c', fire: '#f08a24' }, paintOf = (who, n) => (g) => g.foes[who][n] || (n === 'glove' || n === 'tooth' ? g.me.glove : SAME[n]), asIs = (who, how) => FOES[who][how].map((c, k) => [c, paintOf(who, FOES[who].role[k])]);
 // scenes.js: how the fight lifts a foe's own paints
-export function relift(S) { for (const who in FOES) S[who].foe.lift = FOES[who].raw.map((c, k) => [c, paintOf(who, FOES[who].role[k])(GAMMA)]); }
+export function relift(S) { for (const who in FOES) if (S[who]) S[who].foe.lift = FOES[who].raw.map((c, k) => [c, paintOf(who, FOES[who].role[k])(GAMMA)]); }
+// A foe of foes.js brings his own table (newscenes.js): his paints as drawn and as lifted, and the name his television faces are filed under.
+const FACED = { cuckoo: 'clocks', mole: 'gate', madame: 'hollow', foe: 'garden' };
+export function addFoe(who, table, faces) { FOES[who] = table; if (faces) FACED[faces] = who; }
 
 const SKY = { garden: ['#1c4d98', '#0c142a', '#eaefa6'], gate: ['#5b527b', '#1b1724', '#f0cd8d'], clocks: ['#c7b03f', '#211018', '#f4eeca'], hollow: ['#148790', '#033139', '#f2e4c3'] }, sky = (n) => SKY[n].map((c, k) => [c, at(['sky', 'cloud', 'moon'][k])]);
 const FAR = {
@@ -65,7 +68,7 @@ const BARS = [['#0c0a11', ink], ['#f7f4e4', ui('hp')], ['#3c4f92', (g) => g.bg[2
 function tableOf(path) {
   const n = path.split('/').at(-1).replace('.webp', ''), [a, b] = n.split('-'); if (n === 'sleuth-gun') return [GUN]; if (path.includes('art/held/')) return [[...SLEUTH, ...(HELD[a] || [])]]; if (a === 'sleuth' || n === 'cover-sleuth') return [SLEUTH]; if (COVER[n]) return [COVER[n]]; if (SCENE[n]) return [SCENE[n][1], SCENE[n][0]];
   if (SKY[a] && ['open', 'low', 'sky', 'moon'].includes(b)) return [sky(a), a]; if (SKY[a] && b === 'far') return [FAR[a], a]; if (SKY[a] && b === 'ground') return [GROUND[a], a];
-  if (a === 'tv') { const w = { cuckoo: 'clocks', mole: 'gate', madame: 'hollow', foe: 'garden' }[b]; if (b === 'set') return [BARS]; if (w && b !== 'foe') return [[...asIs(w, 'raw'), ['#fdc404', (g) => g.bg[0]]]]; }
+  if (a === 'tv') { const w = FACED[b]; if (b === 'set') return [BARS]; if (w && b !== 'foe') return [[...asIs(w, 'raw'), ['#fdc404', (g) => g.bg[0]]]]; }
   return null;
 }
 
@@ -91,7 +94,7 @@ export async function dye(t, path) {
   const { image } = t, c = document.createElement('canvas'), W = c.width = image.width, H = c.height = image.height, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const px = x.getImageData(0, 0, W, H);
   if (one) repaint(px.data, W, makeLook(...one), [0, 0, W, H]); else {
     atlas ||= await askData(new URL('../cel-walk/atlas.json', import.meta.url).href); const looks = {}, get = (k, f) => looks[k] ||= f();
-    if (n === 'foes.webp') for (const [who, box] of Object.entries(atlas.foes.cells)) repaint(px.data, W, makeLook(asIs(who, 'lifted')), box); else for (const [name, box] of Object.entries(atlas.props.cells)) { const [kind, where] = name.split('.'); repaint(px.data, W, where ? get(`${KIND[kind] === tree}${where}`, () => makeLook(KIND[kind](where), where)) : get(STANDS[name][1][1][0] + STANDS[name][0], () => makeLook(STANDS[name][1], STANDS[name][0])), box); }
+    if (n === 'foes.webp') { for (const [who, box] of Object.entries(atlas.foes.cells)) if (FOES[who]?.lifted) repaint(px.data, W, makeLook(asIs(who, 'lifted')), box); } else for (const [name, box] of Object.entries(atlas.props.cells)) { const [kind, where] = name.split('.'); repaint(px.data, W, where ? get(`${KIND[kind] === tree}${where}`, () => makeLook(KIND[kind](where), where)) : get(STANDS[name][1][1][0] + STANDS[name][0], () => makeLook(STANDS[name][1], STANDS[name][0])), box); }
   }
   x.putImageData(px, 0, 0); t.image = c; t.needsUpdate = true; return t;
 }

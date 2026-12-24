@@ -39,13 +39,16 @@ export function makeHints(ui, { drum: [dx, dy, dr], hand: [hx, hy, hr], side, W,
     swap: lesson(other, take(other), 1.7),
     duck: lesson(makeCaption(ui, ['Tap anywhere'], { at: [W - EDGE, 172], align: 1 }), null, 1),
   };
-  let now = null, t = 0, told = null; const none = { press: 0, spin: 0, lift: 0 };
+  let now = null, t = 0, told = null, own = null, barred = null; const none = { press: 0, spin: 0, lift: 0 };
   return {
     LESSONS, paint: dyeCaptions, get now() { return now; },
+    // A foe of foes.js says something of his own (foeplay.js): `make` types it where the hints stand: over the drum, over the hand, under the counter, where «Tap anywhere» is typed;
+    // `own(f)`: f(kind, heal) answers with the caption that stands over the thing in the hand in the place of the thing's own, or with nothing; `bar(f)`: a lesson f(name) says yes to is not given (the Judge forbids what it would teach)
+    make: { over, hand, top: (lines) => makeCaption(ui, lines, { at: [W - EDGE, 172], align: 1 }) }, own(f) { own = f; }, bar(f) { barred = f; },
     // which lesson is shown, or none; it goes at once, so that it is never in the way of what he does
-    show(k) { if (k === now) return; if (now) { LESSONS[now].w?.hide(); LESSONS[now].p?.show(false); } now = k; t = 0; if (k) LESSONS[k].w?.start(); },
+    show(k) { if (k && barred?.(k)) k = null; if (k === now) return; if (now) { LESSONS[now].w?.hide(); LESSONS[now].p?.show(false); } now = k; t = 0; if (k) LESSONS[k].w?.start(); },
     // what is said of the thing in the hand: `kind`, or null; `hated`: the foe cannot stand it; `heal`: it would do him good and he has never drunk (after that its tag with the red heart is enough, bag.js: then `kind` is null). A lesson about the hand takes its place.
-    tell(kind, hated, heal) { const w = !kind || (now && ['throw', 'swap'].includes(now)) ? null : heal ? heals[kind] : hated ? bane : does[kind]; if (w === told) return; told?.hide(); told = w; told?.start(); },
+    tell(kind, hated, heal) { const w = !kind || (now && ['throw', 'swap'].includes(now)) ? null : own?.(kind, heal) || (heal ? heals[kind] : hated ? bane : does[kind]); if (w === told) return; told?.hide(); told = w; told?.start(); },
     // `ready`: the glint is there now; its arrow waits for it
     frame(dt, ready) {
       told?.frame(dt, calm); if (!now) return none; const l = LESSONS[now]; l.w?.frame(dt, calm); if (!l.p) return none; if (now === 'glint' && !ready) { t = 0; l.p.show(false); return none; }

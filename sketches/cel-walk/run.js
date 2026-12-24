@@ -1,6 +1,7 @@
 // A run against the clock (the owner, 2026-12-16): three maps, three landscapes on each. The clock goes only while he walks; a fight
 // stops it. Seconds are added in one way: a clock found in the grass and thrown at a foe. Rules and numbers, nothing drawn.
 import { findPath } from '../../core/path.js';
+import { isWalkable } from '../../core/world.js';
 
 export const MAPS = ['garden', 'gate', 'hollow'], SHOTS = 3, HURRY = 15, QUICK = { s: 25, by: 1.45 };      // whose country each map is; landscapes on a map; the last seconds, when the clock is red; what a cup of coffee does on the map: so many seconds, so much faster
 // The time of a map is the shortest way through its three landscapes at his pace, so many times over. guess: to be set by playing.
@@ -11,13 +12,27 @@ export const LYING = ['stone', 'coffee', 'stone', 'skull', 'clock', 'flask', 'st
 // What he picks up is gone from the grass, and lies in the same place again after so many seconds of the map's clock (the owner, 2026-12-24: «Пусть они пропадают и появляются с кулдауном каким-то, да, чтобы они
 // возобновлялись»). guess: the number. `things`: what lies on the map now; it stays one list, with what is away taken out of it.
 export const RETURN = 20;
+// What he has flung out of his own pocket (`flung`, flingTo) lies there too till he takes it again, and does not come back by itself, or one stone would make many.
 export function makeGrass(things) {
   const away = [];
   return {
-    take(t) { const k = things.indexOf(t); if (k < 0) return false; things.splice(k, 1); away.push({ t, left: RETURN }); return true; },
+    take(t) { const k = things.indexOf(t); if (k < 0) return false; things.splice(k, 1); if (!t.flung) away.push({ t, left: RETURN }); return true; },
+    // one more lies there; answers with the oldest of the flung ones if there are too many of them: it is gone, and must leave the screen
+    drop(t) { things.push(t); const own = things.filter((q) => q.flung); return own.length > FLING.most ? things.splice(things.indexOf(own[0]), 1)[0] : null; },
     // answers with those that lie there again
     tick(dt) { const back = []; for (const a of [...away]) if ((a.left -= dt) <= 0) { away.splice(away.indexOf(a), 1); things.push(a.t); back.push(a.t); } return back; },
   };
+}
+
+// A thing tapped in its pocket on the map flies out of it (the owner, 2026-12-24: «когда по камням или черепкам на карте нажимаешь, то надо, чтобы ты их выкидывал»). It harms nobody. guess: the numbers
+export const FLING = { far: 2.2, lead: 0.4, apart: 0.9, hop: 0.55, most: 12 };      // m ahead of him; the seconds it is in the air, for he may be walking; how far from whatever else lies there, m; how far it still hops from where it came down, m; so many of them lie on a map at once
+// Where it comes to rest and where it first comes down (`first`): ahead of him, else as near to that way as there is free ground he can walk to, else at his feet. `hero`: x, z, facing, `pace` (0 when he stands); `taken`: what lies or stands there already
+export function flingTo(world, hero, taken) {
+  const far = FLING.far + (hero.pace || 0) * FLING.lead, free = (p) => isWalkable(world, p.x, p.z) && taken.every((q) => Math.hypot(q.x - p.x, q.z - p.z) >= FLING.apart) && findPath(world, hero, p);
+  for (const d of [far, far * 0.7, far * 0.45]) for (const a of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI]) {
+    const x = Math.sin(hero.facing + a), z = Math.cos(hero.facing + a), p = { x: hero.x + x * d, z: hero.z + z * d }; if (free(p)) return { ...p, first: { x: p.x - x * FLING.hop, z: p.z - z * FLING.hop } };
+  }
+  return { x: hero.x, z: hero.z, first: { x: hero.x, z: hero.z } };
 }
 
 // the shortest way through the three: its length, m, and the corners of it
