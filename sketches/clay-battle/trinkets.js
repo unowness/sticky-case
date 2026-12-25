@@ -23,7 +23,7 @@ export const TRINKETS = {
   // the second batch, fifteen of the twenty-seven (sheet 1044, 2026-12-20; the twelve others: docs/concept/rogue/next.mjs); tuned by duel.mjs, what was tried is in docs/concept/rogue/second-batch.md
   holster: { kind: 'drum', hip: 2 },              // a quick shot strikes so much harder, and no aimed one is critical (the horseshoe's last dart still is)
   silver: { kind: 'drum', silver: 3 },            // one chamber of the drum, another in every fight, holds a dart that strikes so much harder: he may turn the drum to it
-  metro: { kind: 'drum', row: 2 },                // critical shots in a row: each adds so much to the next, three times at most
+  metro: { kind: 'drum', row: 1 },                // critical shots in a row: each adds so much to the next, three times at most
   trap: { kind: 'drum', snap: 2, slack: -1 },     // while his blow is one move away a shot strikes so much harder, at any other time lighter (never less than 1)
   boom: { kind: 'pockets', back: 1 },             // so many first throws of a fight come back to his hand, whether they land or not
   jack: { kind: 'pockets', scare: 2 },            // from a skull till the foe's next blow every shot strikes so much harder
@@ -33,7 +33,7 @@ export const TRINKETS = {
   cape: { kind: 'coat', duck: 5, pain: 1 },       // a price: a duck heals much, every blow on him is harder
   skates: { kind: 'shoes', pace: 1.5, wind: -10 },      // faster by half, for seconds less on every map
   alarm: { kind: 'shoes', wind: 30, loud: 1.5 },  // many more seconds on every map, and it wakes them: foes notice him from so many times as far
-  camera: { kind: 'shoes', dazzle: 1 },           // its flash blinds a foe as the fight begins: his first blow comes so many moves later (2 gave the average bot 27 points, more than any other: duel.mjs; it healed 3 a photograph till 2026-12-22, the owner: «какой-то бред», «камере вспышку»)
+  camera: { kind: 'shoes', dazzle: 1 },           // its flash blinds a foe as the fight begins: the blow he begins with does not come; when the sleuth begins, his first one comes so many moves later (both at once were worth 25 points since foes begin, 2026-12-25, more than any but the badge; 2 gave the average bot 27 points, more than any other: duel.mjs; it healed 3 a photograph till 2026-12-22, the owner: «какой-то бред», «камере вспышку»)
   socks: { kind: 'shoes', stroll: 5 },            // so many seconds of walking heal 1
   box: { kind: 'shoes', sneak: 6 },               // a foe who has not seen him begins the fight so much weaker
 };
@@ -76,8 +76,8 @@ export const SAYS = {
   sling: ['Slingshot', 'Stones hit +2'], thermos: ['Thermos', 'Coffee heals 2x as much'], matches: ['Matchbook', 'Throws burn for 2 moves'], lens: ['Magnifier', 'Hated things work 3x, not 2x'],
   star: ['Tin Star', 'Blows hit you 1 less'], duck: ['Rubber Duck', 'Ducking a blow heals 2'], coin: ['Lucky Coin', 'Once a run, a KO leaves you on 1'], sauce: ['Hot Sauce', 'You hit +1, foes hit +2'],
   gumshoes: ['Gumshoes', 'Walk 25% faster'], key: ['Wind-Up Key', '+15 seconds on every map'], tache: ['Fake Mustache', 'Nobody chases you'], lunch: ['Lunchbox', 'Start each map with a coffee'],
-  holster: ['Hip Holster', 'Quick shots hit +2, no crits'], silver: ['Silver Bullet', 'One silver dart hits +3'], metro: ['Metronome', 'Crits in a row hit +2, +4, +6'], trap: ['Mousetrap', 'Hit in 1: shots +2, else -1'],
+  holster: ['Hip Holster', 'Quick shots hit +2, no crits'], silver: ['Silver Bullet', 'One silver dart hits +3'], metro: ['Metronome', 'Crits in a row hit +1, +2, +3'], trap: ['Mousetrap', 'Hit in 1: shots +2, else -1'],
   boom: ['Boomerang', 'First throw a fight comes back'], jack: ['Jack in a Box', 'Shots hit a scared foe +2'], mill: ['Coffee Mill', 'Coffee fills the drum too'],
   knuckle: ['Knuckleduster', 'Duck a blow and hit back for 4'], bag: ['Hot Water Bag', 'A won fight heals 4'], cape: ['Red Cape', 'Ducking heals 5, blows hit +1'],
-  skates: ['Roller Skates', 'Walk 50% faster, 10 seconds less'], alarm: ['Alarm Clock', '+30 seconds, foes hear you sooner'], camera: ['Press Camera', 'Flash delays his first blow by 1'], socks: ['Wool Socks', 'Every 5 s on foot heals 1'], box: ['Cardboard Box', 'Sneak up on a foe: he loses 6'],
+  skates: ['Roller Skates', 'Walk 50% faster, 10 seconds less'], alarm: ['Alarm Clock', '+30 seconds, foes hear you sooner'], camera: ['Press Camera', 'Flash holds off his first blow'], socks: ['Wool Socks', 'Every 5 s on foot heals 1'], box: ['Cardboard Box', 'Sneak up on a foe: he loses 6'],
 };

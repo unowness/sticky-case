@@ -81,7 +81,7 @@ export function makeFoePlay(c) {
     // what he hooked is the sleuth's again
     beaten() { for (const w of [note, plus, ban, sketch]) w?.hide(); note = plus = ban = sketch = null; if (st?.hooked?.length) { bag.fill([...bag.kinds(), ...st.hooked]); st.hooked.length = 0; } },
     frame(dt, beat) {
-      time += dt; for (const n in pluses) pluses[n].frame(dt, beat, c.calm ? 0 : 1.2); if (!st) return; const there = !c.closed() && hints.now !== 'duck' && stage.foe.now !== 'hit';      // «Tap anywhere» is typed in the lines' place; struck, he is thrown up into it
+      time += dt; for (const n in pluses) pluses[n].frame(dt, beat, c.calm ? 0 : 1.2); if (!st) return; const there = !c.closed() && stage.foe.now !== 'hit';      // struck, he is thrown up into the lines' place
       if (note) { if (time >= until) { note.hide(); note = null; } else if (time >= from && !note.on && there) note.start(); else if (!there && note.on) note.hide(); note?.frame(dt, c.calm); }
       if (sketch) sketch.frame(dt, c.calm);
       // the Judge's ban over the drum, where no lesson stands; the one over the hand is the hand's own caption (hints.own)

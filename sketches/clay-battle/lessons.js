@@ -1,8 +1,8 @@
 // What a player has already done himself, and which one thing to show him next: an arrow and a word where his thumb is needed (hints.js draws them). The owner, 2026-12-22: «Нет никаких коротких
 // инструкций, что когда револьвер разрядился его надо крутить … Надо добавить простенькие чисто знаешь стрелочки и подписи». One at a time, at the moment it is needed, gone as soon as it is done.
 // Nothing is drawn here: battle.js says what is going on, duel.mjs checks the order.
-export const NEED = { shoot: 1, throw: 1, glint: 2, reload: 2, drink: 1, swap: 1, duck: 2 };      // how many times he does it before the hint stays away
-const MOST = { glint: 8, throw: 6, drink: 6, swap: 4 };      // whoever has seen it for so many moves and did not want it is left in peace
+export const NEED = { shoot: 1, throw: 1, glint: 2, flame: 2, pump: 2, reload: 2, drink: 1, swap: 1, duck: 2, up: 2 };      // how many times he does it before the hint stays away
+const MOST = { glint: 8, flame: 8, pump: 6, throw: 6, drink: 6, swap: 4, up: 6 };      // `up`: a thing that hangs over the foe (bounce.js, which says it itself); whoever has seen it for so many moves and did not want it is left in peace
 
 const KEY = 'sticky-case.clay.lessons', none = { getItem: () => null, setItem() {} };
 // What is known, kept under `key`: a thing is known once it is done `need` times, or was seen `most` times and not wanted. `store`: where it is kept, as the browser keeps things; `afresh`: as if he had never played
@@ -15,14 +15,14 @@ function makeKnown(store, afresh, key, need, most) {
 export function makeLessons(store = none, afresh = false) {
   const l = makeKnown(store, afresh, KEY, NEED, MOST), { known } = l;
   return { ...l,
-    // `dart`: one lies before the hammer; `dry`: he has just pulled the trigger on nothing; `kind`: what is in his hand; `drink`: it can be drunk, `thirst`: he needs it; `bane`: what the foe cannot stand waits on the ring; `glint`: a glint comes over the drum in this fight (sign.js); `quick`: a plain tap hits: with the cork rifle it does not, so there he is told of the glint first
-    next({ dart, dry, kind, drink, thirst, bane, glint = true, quick = true }) {
+    // `dart`: one lies before the hammer; `dry`: he has just pulled the trigger on nothing; `kind`: what is in his hand; `drink`: it can be drunk, `thirst`: he needs it; `bane`: what the foe cannot stand waits on the ring; `glint`: what makes a shot critical in this fight, by the name of its lesson (sign.js): the glint, the lighter's `flame`, the cork's `pump`, or nothing; `quick`: a plain tap is a shot: the cork is to be held, so there he is told that first
+    next({ dart, dry, kind, drink, thirst, bane, glint = 'glint', quick = true }) {
       if (!dart) return dry || !known('reload') ? 'reload' : null;
-      if (!quick) { if (glint && !known('glint')) return 'glint'; } else if (!known('shoot')) return 'shoot';
+      if (!quick) { if (glint && !known(glint)) return glint; } else if (!known('shoot')) return 'shoot';
       if (thirst && drink && !known('drink')) return 'drink';
       if (bane && !known('swap')) return 'swap';
       if (kind && !known('throw')) return 'throw';
-      return !glint || known('glint') ? null : 'glint';
+      return !glint || known(glint) ? null : glint;
     } };
 }
 

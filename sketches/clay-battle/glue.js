@@ -119,7 +119,7 @@ const MOONS = (() => { const all = Object.values(GAMMA.places).map((p) => hex(p.
 const fire = (d, k) => d[k] - d[k + 2] > 185 && d[k + 1] - d[k + 2] > 40;
 // `o`: pts, the sheet's width on the screen in points; from, its middle on the screen; to, the moon's middle; place, whose moon (none: the sleuth's).
 // A piece of a sheet that was glued before (stage.js, `arm`) is given that sheet's `from`, its `step` and its `body` (left in `t.body`), and comes out as the whole would;
-// `his`, which of its pixels are the weapon's, and `mid`, the body it is shaded by: the same in every cel, or a pipe turns from orange to violet when he is struck. `glows`: its fire stays as it is painted
+// `his`, which of its pixels are the weapon's, and `mid`, the body it is shaded by: the same in every cel, or an orange one turns violet when he is struck. `glows`: its fire stays as it is painted
 // it gives the page a breath before each sheet, so that a map walking beside it (cel-walk) is not held for the whole bake
 export async function glue(t, o) {
   await new Promise((r) => setTimeout(r, 0));

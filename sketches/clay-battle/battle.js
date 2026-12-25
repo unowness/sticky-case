@@ -24,8 +24,10 @@ import { makeSounds } from './sounds.js';
 import { arrived } from './ask.js';
 import { stream } from '../../core/rng.js';
 import { makeSpace } from './music.js';
-import { FULL, SHOT, THINGS, aimed, deal, makeDuck, makeFight, spoils } from './rules.js';
+import { FULL, SHOT, THINGS, aimed, deal, makeFight, spoils } from './rules.js';
 import { FIRST_GUN, GUNS } from './guns.js';
+import { makeBounce } from './bounce.js';
+import { bounces } from './throws.js';
 import { makeDrums } from './drums.js';
 import { makeShot } from './shots.js';
 import { makeHints } from './hints.js';
@@ -34,6 +36,7 @@ import { COLUMN, kitArt, makeKit } from './kit.js';
 import { ICON, even, makeHealth } from '../cel-walk/column.js';
 import { IDS, by } from './trinkets.js';
 import { makeFoePlay } from './foeplay.js';
+import { makeSlip } from './slip.js';
 // Opened by the map (?map=1, sketches/cel-walk): it waits to be called, and hands the sleuth back when one of the two is down.
 const HOST = new URLSearchParams(location.search).has('map') && parent !== window ? parent : null;
 
@@ -58,7 +61,7 @@ const over = makeOver(W, H), line = (l) => along(l, W, LEFTY), ranks = makeRanks
 // What is shouted takes the place of the foe's name in the strip at the top, where nobody stands (sizes.js); as it comes down it knocks the television aside (the owner,
 // 2026-12-17: «как будто он расталкивает интерфейс прям, вот этот верхний»). So does what to do when the foe strikes. What a thing gives stands by the number it is added to.
 const shout = { cap: SIZE.word, burst: 2.2, order: 5.6, high: 0, land: (k) => { if (k === 1) shove('aside'); } }, sign = (t, at) => makeWord(over, t, { ...line(at), cap: SIZE.figure, align: LEFTY ? 1 : -1, each: 45, glow: 0 });
-const SAY = { smash: makeWord(stage.behind, 'Smash!!', { ...line(HEAD), ...shout, each: 45 }), miss: makeWord(stage.behind, 'Miss!!', { ...line(HEAD), ...shout, each: 40 }), boss: makeWord(stage.behind, 'Boss!!', { ...line(HEAD), ...shout, each: 60 }), tell: makeWord(stage.behind, 'Duck!!', { ...line(HEAD), ...shout, each: 22, glow: 0 }),
+const SAY = { smash: makeWord(stage.behind, 'Smash!!', { ...line(HEAD), ...shout, each: 45 }), miss: makeWord(stage.behind, 'Miss!!', { ...line(HEAD), ...shout, each: 40 }), boss: makeWord(stage.behind, 'Boss!!', { ...line(HEAD), ...shout, each: 60 }),
   ...Object.fromEntries([12, 24].map((n) => [`time${n}`, sign(`+${n}`, [176, 206, 240, 201])])), ...Object.fromEntries([1, 2, 4].map((n) => [`fear${n}`, sign(`+${n}`, [330, 186, 380, 182])])),
   ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`heal${k + 1}`, sign(`+${k + 1}`, [122, 217, 172, 213])])) };
 // The moves that are left till his blow. Two signs for it were not understood, a thing he strikes with and a glove (the owner, 2026-12-17: «Непонятная иконка ударов вообще»): it is said in words.
@@ -66,6 +69,8 @@ const hitIn = (([a, b]) => makeWord({ root: ui.blow }, 'Hit in', { from: [a, 12]
 // What a new player is shown (hints.js), and what he has learned (lessons.js): ?hints=1 as if he had never played, ?hints=0 none.
 let shelf; try { shelf = localStorage; } catch { /* a closed window keeps nothing */ }
 const SHOWN = Q.get('hints') !== '0', lessons = makeLessons(shelf, Q.get('hints') === '1'), hints = makeHints(ui, { drum: AT.drum, hand: [...AT.stone, SR], side: HANDED ? 1 : -1, W, calm: calmMotion });
+// the weapons that are not only tapped (sign.js) say so in their own words, where the glint's stand
+for (const [k, ...l] of [['flame', 'Tap when the', 'flame is high'], ['pump', 'Press and hold,', 'let go in time']]) hints.LESSONS[k] = { w: hints.make.over(...l), p: null, each: 1, does: () => ({}) };
 // what his next blow takes, beside the health it takes it from, on its line (../cel-walk/column.js) and in the paint of «Hit in 1»: only when it is one move away
 const threats = {}; let threat = null; function threaten(v) { const w = v ? threats[v] ||= makeWord({ root: ui.hp }, `-${v}`, { from: [63, 14], to: [103, 14], cap: SIZE.label, align: -1, each: 30, order: 80, high: 4, glow: 0, air: 0 }) : null; if (w !== threat) { threat?.hide(); threat = w; w?.start(); } }
 // the foe's name across the sky behind him: a letter goes out for every share of his health
@@ -74,14 +79,14 @@ function naming(id) { title?.hide(); const t = SCENES[id].name.split(' ').at(-1)
 function lives() { const v = duel.foe / duel.full0; title?.letters.forEach((l, k, a) => putOut(l, k >= Math.ceil(v * a.length))); }
 const tvSpring = makeShove(LEFTY, calmMotion), shove = (how) => { if (how !== 'home') sounds.play('shove'); tvSpring.go(how); };      // the shout pushes the television (shove.js)
 let shouting = 0; const say = async (name, ms) => {
-  const w = SAY[name], loud = ['smash', 'miss', 'boss'].includes(name), mine = loud ? ++shouting : 0, turn = w.turn = (w.turn || 0) + 1; const named = (v) => { if (title) title.root.visible = v; }; if (loud) { named(false); for (const k of ['smash', 'miss', 'boss', 'tell']) if (k !== name) SAY[k].hide(); } w.start(); await wait(ms); if (w.turn === turn) w.stop();      // another shout may have begun meanwhile
+  const w = SAY[name], loud = ['smash', 'miss', 'boss'].includes(name), mine = loud ? ++shouting : 0, turn = w.turn = (w.turn || 0) + 1; const named = (v) => { if (title) title.root.visible = v; }; if (loud) { named(false); for (const k of ['smash', 'miss', 'boss']) if (k !== name) SAY[k].hide(); } w.start(); await wait(ms); if (w.turn === turn) w.stop();      // another shout may have begun meanwhile
   if (loud) { await wait(260); if (!melting && mine === shouting) shove('home'); await wait(240); if (!melting && mine === shouting) named(true); }
 };
 
 // ---------- the last pass ----------
 const crt = makeCrt(W, H);
 let pal = PALETTES.alley;
-function look(p, f) { if (p) { pal = PALETTES[p]; stage.paint(pal); ui.paint(pal); drums.paint(pal); crt.dark(pal.ink); dyeWords(pal); hints.paint(pal); health.paint(pal); look.p = p; } if (f) { stage.cut(crt.use(f).cut); look.f = f; } document.querySelectorAll('.lab button').forEach((b) => b.classList.toggle('on', b.dataset.k === stage.now || b.dataset.k === look.f)); }
+function look(p, f) { if (p) { pal = PALETTES[p]; stage.paint(pal); ui.paint(pal); drums.paint(pal); moment?.paint(pal); crt.dark(pal.ink); dyeWords(pal); hints.paint(pal); health.paint(pal); look.p = p; } if (f) { stage.cut(crt.use(f).cut); look.f = f; } document.querySelectorAll('.lab button').forEach((b) => b.classList.toggle('on', b.dataset.k === stage.now || b.dataset.k === look.f)); }
 if (wide) { const lab = document.createElement('div'); lab.className = 'lab'; const b = (k, t, f) => { const n = document.createElement('button'); n.dataset.k = k; n.textContent = t; n.onclick = f; lab.append(n); }; for (const k in SCENES) b(k, SCENES[k].name, () => { if (!s.busy) begin(k); }); lab.append(document.createElement('hr')); for (const [k, t] of [['tv', 'PIXELS AND LINES'], ['pixels', 'PIXELS'], ['lines', 'LINES'], ['soft', 'SOFT LINE']]) b(k, t, () => look(null, k)); switches(lab, [['sign', AIMS ? 'off' : '', [['', 'GLINT'], ['off', 'AIM BY HOLDING']]], ['far', `${FARS.indexOf(FAR)}`, [['1', 'STEP BACK'], ['2', 'FURTHER'], ['3', 'FURTHEST'], ['0', 'AS IT WAS']]]]); document.body.append(lab); const island = document.createElement('i'); island.className = 'island'; phone.append(island); }
 look(null, chosenFx(Q.get('fx')));      // the address, else the player's two switches (crt.js)
 
@@ -100,22 +105,26 @@ async function show(...list) {
 const POCKETS = ['stone', 'coffee', 'skull', 'flask', 'clock', 'stone', 'coffee'];      // in his pockets when nobody sent him from the map
 const health = makeHealth(ui), setHp = (v) => { ui.setHp(v); health.set(v); };      // his health and the column as on the map: one size to the eye, no black leaves (../cel-walk/column.js; the owner, 2026-12-20)
 const kit = makeKit(ui, even(await kitArt(), COLUMN.size)), flash = (id) => { if (id && kit.flash(id)) sounds.play('glint'); };      // the trinkets he wears (kit.js); one that bends a rule jumps
-let duel = makeFight(FIRST); const s = { busy: false, next: null, hits: 0, misses: 0, guard: false, duck: null, duckTo: 0, dry: false, free: 0, hint: null };
+let duel = makeFight(FIRST); const s = { busy: false, next: null, hits: 0, misses: 0, guard: false, dry: false, free: 0, hint: null };
 let lost = 0, torn = 0, sky = 0, skyRed = false, angle = 0, angleTo = 0, kick = 0, press = 0, hpJump = 0, blowJump = 0, flare = 0, melting = false; let map = 0; const flights = [], set = { x: 0, to: 0 }, gone = { x: 0, to: 0 };      // `set`: how far the scenery is struck; `gone`: the television has left
-let hold = null, tail = null, spinning = null;      // what the finger holds; what still moves though he may press again; the roulette's drum while it runs (runWheel)
+let hold = null, tail = null, spinning = null, moment = null;      // what the finger holds; what still moves though he may press again; the roulette's drum while it runs (runWheel)
 // The weight of a hit and the wait after it are two things (2026-12-20: «надо динамичнее бои делать»): a foe is thrown back, a hat flies, a fright shakes him as long as before, but he is free to act
 // after the first third of it (FREE, ms). His next move, or the foe's blow, cuts the rest short and `end` puts everything in its place; a blow and a death wait for the whole of it (`done`).
 const FREE = { hit: 230, crit: 400, land: 290, burn: 200, struck: 320, dodged: 140, missed: 140, drunk: 60, dry: 60 };
 function trail(play, end) { if (tail) tail.on = false; const t = tail = { on: true, end }; t.done = play(t).then(() => { if (tail === t) cutTail(); }); }
 function letGo() { if (hold?.kind === 'look') view.to = 0; if (hero.now === 'windup') ready(); hold = null; }      // whatever the finger held
+const flicked = (h, e) => {      // the end of a finger's way: how fast it went, a point a ms, and whether that was a flick up
+  const end = h.trail.at(-1)[0], still = e.timeStamp - end > 90, [t0, x0, y0] = still ? h.trail.at(-1) : h.trail.find((q) => end - q[0] < 120), took = Math.max(8, end - t0), vx = (h.at[0] - x0) / took, vy = (h.at[1] - y0) / took; return { vx, vy, up: vy < -0.25 && y0 - h.at[1] > SLIP * 0.8 };
+};
 function cutTail() { const t = tail; if (!t) return; tail = null; t.on = false; t.end(); }
 const calm = () => { foe.show('wait'); foe.dx = 0; foe.sx = foe.sy = 1; };      // he stands again
 // the fight is over, or not begun: nothing can be pressed but what stands there by itself (the spoils, Play Again)
 const closed = () => melting || loot.on || fallen.on || !duel.hp || !duel.foe;
 // The chance in a fight, the wheel of the roulette and the chamber of the silver dart, is the world's own (core/rng.js): the map sends a number for every fight (walk.js); opened by itself, the page counts on from its ?seed
+let bounce = null;      // a thrown thing after it has hit (bounce.js)
 let fights = 0; const chance = (seed = (Number(Q.get('seed')) || 1) + fights++) => stream(seed, 'fight').next;
 // a new fight: another place, another foe; the sleuth and the interface stay
-function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand, worn = (Q.get('kit') || '').split(',').filter((k) => IDS.includes(k)), spent = [], sneak = false, gun = GUNS[Q.get('gun')] ? Q.get('gun') : FIRST_GUN, more = {}) { cutTail(); letGo(); s.next = null; loot.hide(); hints.show(null); hints.tell(null); threaten(0); s.dry = false; s.free = 0; tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map, worn, spent, { sneak, gun, ...more, rnd: chance(more.seed) }); kit.set(worn); drums.arm(gun, duel.silver); stage.arm(gun); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; setHp(hp); ui.setBlow(duel.blow - duel.dazzled); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); moment?.reset(worn); }
+function enter(id, hp = FULL, things = Q.get('things')?.split(',').filter((k) => THINGS[k]) || deal(POCKETS, Math.random).hand, worn = (Q.get('kit') || '').split(',').filter((k) => IDS.includes(k)), spent = [], sneak = false, gun = GUNS[Q.get('gun')] ? Q.get('gun') : FIRST_GUN, more = {}) { cutTail(); letGo(); bounce?.leave(); s.next = null; loot.hide(); hints.show(null); hints.tell(null); threaten(0); s.dry = false; s.free = 0; tvSpring.reset(); grown.x = grown.to = 0; ui.tv.visible = true; ui.limbs.visible = false; ui.unstick(); duel = makeFight(id, hp, map, worn, spent, { sneak, gun, ...more, rnd: chance(more.seed) }); kit.set(worn); drums.arm(gun, duel.silver); stage.arm(gun); stage.use(id); channel = 'me-calm'; angle = angleTo = 0; set.x = set.to = gone.x = gone.to = 0; melting = false; bag.fill(things); foe.dy = foe.dx = 0; foe.sx = foe.sy = 1; setHp(hp); ui.setBlow(duel.blow - duel.dazzled); if (stage.boss) title = title?.hide(); else naming(id); lives(); look(SCENES[id].pal); tvJump = 1; weak = 1; idle = 0; show(['me']); ready(); moment?.reset(worn, gun); dodge.enter(more.seed); }
 // The face in the corner was never his: the picture turns, the set shakes, jumps down and stands before him.
 async function comeOut() {
   const id = duel; await wait(900); if (duel !== id) return; sounds.play('static'); stage.tv.show('foe-calm'); channel = 'foe-calm'; queue++; tvJump = 1; await wait(900); if (duel !== id) return; tvJump = 1.4; stage.tv.show('foe-grin'); channel = 'foe-grin'; sounds.play('foe'); await wait(500); if (duel !== id) return;
@@ -126,10 +135,15 @@ const play = makeFoePlay({ W, ui, stage, bag, hints, sounds, show, lives, s, cal
 { const plain = [enter, downFoe], ids = Object.keys(SCENES); downFoe = () => { play.beaten(); return plain[1](); };
   // a foe who is read late (newscenes.js): entered when his sheets have come; and while this fight goes on, the one this page would open next is read
   enter = (...how) => { if (!stage.has(how[0])) { stage.ready(how[0]).then(() => enter(...how)); return; } plain[0](...how); play.enter(duel); if (!HOST) stage.ready(ids[(ids.indexOf(how[0]) + 1) % ids.length]); }; }
-const moment = AIMS ? null : makeSign({ W, H, ui, sounds, calm: calmMotion, at: AT.drum });      // with ?sign=off there is none, and every line that asks for it is passed over
-// The press camera: its flash goes off as he sees the foe, who starts back as from a skull, and the number of his first blow jumps away. The rules know it from the start (rules.js `dazzled`).
-let white = 0; function shutter() { if (!duel.dazzled || duel.moves || closed()) return; white = 1; sounds.play('photo'); flash(by(duel.worn, 'dazzle')); LANDS.skull({ fear: duel.dazzled }); }
-const begin = (...how) => { enter(...how); if (stage.boss) act(async () => { const id = duel; await comeOut(); if (duel === id) shutter(); }); };      // a fight that nothing else is waiting for
+moment = AIMS ? null : makeSign({ W, H, ui, sounds, calm: calmMotion, drums, burst: () => { hold = null; shoot('burst'); }, at: AT.drum }); moment?.paint(pal);      // with ?sign=off there is none, and every line that asks for it is passed over
+bounce = makeBounce({ ui, bag, W, H, sounds, lessons, hints, calm: calmMotion, shown: SHOWN, size: bag.size0 });
+const dodge = makeSlip({ W, ui, drums, phone, sounds, lessons, foe, s, calm: calmMotion, shown: SHOWN, lean: (v) => { lean = v; }, lunge: () => SCENES[stage.now].foe.lunge, pal: () => pal, drum: AT.drum });
+// The press camera: its flash goes off as he sees the foe, who starts back as from a skull, and the number of his first blow jumps away. The rules know it from the start (rules.js `dazzled`). A foe who was to begin does not (`blinded`).
+let white = 0; function shutter() { if (!(duel.dazzled || duel.blinded) || duel.moves || closed()) return; white = 1; sounds.play('photo'); flash(by(duel.worn, 'dazzle')); if (duel.dazzled) LANDS.skull({ fear: duel.dazzled }); else show(['foe-scared', 1500], ['me']); }
+// Who begins (rules.js OPEN): he came from behind, and his blow is the first thing that happens; or the foe had seen him, and strikes before he has moved. `EYES`: ms, so long he looks at the foe before that. The set steps out first, and then strikes: in one
+// move, so that no press in between can take the place of the blow.
+const EYES = 700, greet = async (id) => { if (id.sneaked) { flash(by(id.worn, 'sneak')); await hurtFoe(id.sneaked, 'crit'); } else if (id.first) { await wait(EYES); if (duel === id) await strike(id.first); } }, opened = () => { if (!stage.boss && (duel.sneaked || duel.first)) act(() => greet(duel)); };
+const begin = (...how) => { enter(...how); if (stage.boss) act(async () => { const id = duel; await comeOut(); if (duel !== id) return; shutter(); await greet(id); }); };      // a fight that nothing else is waiting for
 await Promise.race([stage.arm(Q.get('gun')), wait(1500)]); begin(FIRST);
 const fly = (o) => new Promise((done) => flights.push({ t: 0, done, ...o }));
 async function impact(ms = 95) { if (calmMotion) return; stage.bare(true); await wait(ms); stage.bare(false); }
@@ -184,18 +198,17 @@ async function cool() {
   let enough = false; setTimeout(() => addEventListener('pointerdown', () => { enough = true; }, { once: true }), 350); for (let k = 0; k < 40 && !enough; k++) await wait(83);      // a tap cuts it short
   grow.on = false; ranks.stop();
 }
-// His blow. He grins; he draws back and a word takes the place of his name: from now on a tap ducks under it (rules.js, makeDuck: how long, and what a tap too early does).
+// His blow. He grins and draws back, the middle of the drum swells, and the sleuth lies low as long as a thumb holds it (dodge.js, slip.js): let go while the blow goes by, and it finds him after all.
 async function strike(v) {
-  const f = SCENES[stage.now], d = s.duck = makeDuck(map); s.duckTo = 0; s.guard = true; show(['foe-grin']); await wait(300);
-  shouting++; SAY.smash.hide(); SAY.miss.hide(); SAY.boss.hide(); title.root.visible = false; SAY.tell.start(); d.say(); if (SHOWN && !lessons.known('duck')) hints.show('duck'); sounds.play('duck'); for (const [k, x, y, a] of [[0.94, 8, -2, 3], f.foe.lunge]) { foe.sx = foe.sy = k; foe.dx = x; foe.dy = y; lean = a; await wait(d.ms / 2); }
-  const { safe } = d; s.guard = false; if (hints.now === 'duck') hints.show(null); if (safe) lessons.done('duck'); if (safe) SAY.tell.hide(); else { SAY.tell.stop(); setTimeout(() => { if (!melting && !SAY.smash.on) { title.root.visible = true; shove('home'); } }, 330); } if (safe) s.duckTo = performance.now() + 420; sounds.play('blow', stage.now);
+  const f = SCENES[stage.now]; show(['foe-grin']); let safe = await dodge.strike(map); const beat = (ms) => (safe ? dodge.pass(ms) : wait(ms)); sounds.play('blow', stage.now);
   if (stage.boss) {      // it comes at him whole, and everything is snow for a moment; then another channel
-    for (const k of [1.62, 1.4, 1.5]) { foe.sx = foe.sy = k; foe.dx = -78 * FAR.foe + SET.left / 1.4; foe.dy = 62 * FAR.foe; crt.snow.value = k === 1.62 ? 0.8 : 0.35; if (k === 1.62) { kick = 1.4; tvJump = 1.2; sounds.play('static'); if (!safe) impact(70); } await wait(k === 1.5 ? (safe ? 150 : 230) : 70); }
+    for (const k of [1.62, 1.4, 1.5]) { foe.sx = foe.sy = k; foe.dx = -78 * FAR.foe + SET.left / 1.4; foe.dy = 62 * FAR.foe; crt.snow.value = k === 1.62 ? 0.8 : 0.35; if (k === 1.62) { kick = 1.4; tvJump = 1.2; sounds.play('static'); if (!safe) impact(70); } await beat(k === 1.5 ? (safe ? 150 : 230) : 70); }
     crt.snow.value = 0; stage.channel(stage.tune + 1); foe.sx = foe.sy = 1; foe.dx = foe.dy = lean = 0;
   } else {
   // his own drawing of the blow lands a size too large round the point it hits, settles, and only then the sleuth flies back
-  const b = stage.blow, at = f.strike.at; stage.strike(true); for (const k of [1.14, 0.97, 1]) { b.sx = b.sy = k; b.dx = (at[0] - b.x) * (1 - k); b.dy = (at[1] - b.y) * (1 - k); if (k === 1.14) { kick = 1; if (!safe) impact(70); } await wait(k === 1 ? (safe ? 150 : 230) : 70); }
+  const b = stage.blow, at = f.strike.at; stage.strike(true); for (const k of [1.14, 0.97, 1]) { b.sx = b.sy = k; b.dx = (at[0] - b.x) * (1 - k); b.dy = (at[1] - b.y) * (1 - k); if (k === 1.14) { kick = 1; if (!safe) impact(70); } await beat(k === 1 ? (safe ? 150 : 230) : 70); }
   stage.strike(false); foe.sx = foe.sy = 1; foe.dx = foe.dy = lean = 0; }
+  safe = await dodge.end(); if (safe) { lessons.done('duck'); moment?.moment.soon(); }
   if (safe) { sounds.play('dodge'); show(['me-proud', 1000], ['me']); const healed = duel.dodged(); if (healed) { flash(by(duel.worn, 'duck')); setHp(duel.hp); hpJump = 1; } say('miss', 420); await wait(FREE.dodged); if (duel.countered) { flash(by(duel.worn, 'counter')); await hurtFoe(duel.countered, 'hit'); if (!duel.foe) return downFoe(); } } else {
     const left = duel.take(v); if (duel.eased) { flash(by(duel.worn, 'armour')); v -= duel.eased; } if (duel.saved) flash(by(duel.worn, 'coin')); if (duel.rules.pain) flash(by(duel.worn, 'pain')); hero.show('struck'); setHp(left); hpJump = 1; kick = 1.5; sounds.play('hurt'); sky = 1.25; skyRed = true; sounds.play('flip'); if (stage.boss) torn = 1.3; show(['me-dizzy', 1000], [left ? 'me-mad' : 'me-scared', 800], ['me']); ui.pop(flip(HURT[0]), HURT[1], v, 1.15, true); impact(); trail((t) => hatOff(!left, t), () => { stage.hat.g.visible = false; if (left && hero.now === 'struck') ready(); }); if (!left) { await tail?.done; return downMe(); } await wait(FREE.struck);
   }
@@ -211,36 +224,46 @@ async function hatOff(lost, t) {       // up off his head, over, and back on it:
 // Whatever he does too early is kept and done as soon as he is free, the last thing he did, so that a quick thumb is never ignored.
 // `hand`: it is done with the thing in his hand
 async function act(f, hand) { if (closed()) return; if (s.busy) { s.next = { f, hand }; return; } cutTail(); s.busy = true; idle = 0; moment?.close(); try { await f(); } finally { s.busy = false; } if (s.next) { const n = s.next; s.next = null; act(n.f, n.hand); } }
-// The roulette (guns.js): before every shot the drum runs by itself, slows and stands with the dart that chance chose at the top, before the hammer; the dart swells there for a moment, red or black, and that one
+// The roulette (guns.js): before every shot the drum runs by itself, slows and stands with the dart that chance chose at the top, before the hammer; the dart swells there for a moment, black or red or green, and that one
 // flies (the owner, 2026-12-24: «При каждом выстреле он быстро прокручивается, и ты видишь результат, какая пуля вылетает»). It is made to be seen thirty times: half a second, always as long, and whoever presses
 // the drum again meanwhile hurries it. For whoever asked for less motion it does not run: the dart is there at once and stands a little longer. guess: the numbers
 const WHEEL = { ms: 540, round: 2, shows: 130, calm: 260, hurry: 2.5 };
 async function runWheel() {
   const w = duel.spin(); if (!w) return; const n = duel.holds;      // an empty drum only clicks
   if (calmMotion) { angleTo -= w.went * drums.notch; angle = angleTo; } else await new Promise((done) => { spinning = { u: 0, gone: 0, far: (w.went + n * WHEEL.round) * drums.notch, pace: 1, done }; });
-  drums.mark(duel.top); sounds.play(w.red ? 'sign' : 'load'); await wait(calmMotion ? WHEEL.calm : WHEEL.shows); drums.mark(-1);
+  drums.mark(duel.top); sounds.play(w.tint ? 'sign' : 'load'); await wait(calmMotion ? WHEEL.calm : WHEEL.shows); drums.mark(-1);
 }
 // a click for every chamber that passes the hammer, one a frame at most
 function turnWheel(dt) { const w = spinning; if (!w) return; w.u = Math.min(1, w.u + dt * 1000 / WHEEL.ms * w.pace); const at = w.far * (1 - (1 - w.u) ** 2.2), d = at - w.gone; if (Math.floor(at / drums.notch) > Math.floor(w.gone / drums.notch)) sounds.play('wheel'); w.gone = at; angle -= d; angleTo -= d; if (w.u >= 1) { spinning = null; w.done(); } }
 const shoot = (how = 'sure') => act(async () => {
-  press = 1; if (duel.wheel) await runWheel(); const r = duel.shoot(how); if (r) { how = r.how; if (r.lucky) flash(by(duel.worn, 'last')); for (const k of ['hip', 'silver', 'row', 'snap', 'scare']) if (r[k]) flash(by(duel.worn, k)); if (r.stuck) { flash(by(duel.worn, 'stick')); ui.setBlow(duel.blow, duel.blow === 1); blowJump = 1; } } if (!r) { s.dry = true; sounds.play('dry'); show(['me-scared', 500], ['me']); await wait(FREE.dry); return; }       // a dry click: turn the drum
-  if (!r.lost) lessons.done('shoot'); if (how === 'crit' && !duel.wheel) lessons.done('glint'); angleTo -= drums.notch * r.went; hero.show('recoil'); kick = 0.6; sounds.play('shot'); show(['me-fire']); setTimeout(() => { if (hero.now === 'recoil') ready(); }, 330);
+  press = 1; if (duel.wheel) await runWheel(); const r = duel.shoot(how); if (r) { how = r.how; bent(r); } if (!r) { s.dry = true; sounds.play('dry'); show(['me-scared', 500], ['me']); await wait(FREE.dry); return; }       // a dry click: turn the drum
+  if (!r.lost) lessons.done('shoot'); if (moment && (how === 'crit' || how === 'full') && !duel.wheel) lessons.done(moment.teaches); angleTo -= drums.notch * r.went; hero.show('recoil'); kick = 0.6; sounds.play('shot'); show(['me-fire']); setTimeout(() => { if (hero.now === 'recoil') ready(); }, 330);
   const to = FACE(), plain = duel.gun === FIRST_GUN; if (how === 'graze') to[0] += 22; if (r.lost) { to[0] += 96 * FAR.foe; to[1] -= 46; }      // only the revolver's dart stays on him a moment (shots.js: the others)
-  await fly({ dart: plain ? stage.dart() : makeShot(duel.gun, stage.air, r.red), from: [MUZZLE[0] + SET.step[0] * grown.x, MUZZLE[1] + SET.step[1] * grown.x], to, ms: r.lost ? 230 : 150, small: 0.42 * FAR.foe / FAR.him, turn: Math.atan2(MUZZLE[1] - to[1], to[0] - MUZZLE[0]), stay: plain && how !== 'graze' ? 420 : 0 });
+  await fly({ dart: plain ? stage.dart() : makeShot(duel.gun, stage.air, r.tint), from: [MUZZLE[0] + SET.step[0] * grown.x, MUZZLE[1] + SET.step[1] * grown.x], to, ms: r.lost ? 230 : 150, small: 0.42 * FAR.foe / FAR.him, turn: Math.atan2(MUZZLE[1] - to[1], to[0] - MUZZLE[0]), stay: plain && how !== 'graze' ? 420 : 0 });
   if (r.lost) { sounds.play('miss'); show(['foe-grin', 900], ['me']); say('miss', 420); await wait(FREE.missed); await after(); return; }
-  sounds.play('stuck'); if (r.burns) { flare = 1; sounds.play('burn'); } if (stage.boss) { tvJump = 1; if (plain) ui.stick(); } await hurtFoe(r.hurt, how); await after();
+  await landed(r, how, plain); await after();
 });
+const landed = async (r, how, sticks) => { sounds.play('stuck'); if (r.burns) { flare = 1; sounds.play('burn'); } if (stage.boss) { tvJump = 1; if (sticks) ui.stick(); } if (r.healed) { setHp(duel.hp); hpJump = 0.7; sounds.play('flip'); say(`heal${r.healed}`, 800); } await hurtFoe(r.hurt, how); };
+const bent = (r) => { if (r.lucky) flash(by(duel.worn, 'last')); for (const k of ['hip', 'silver', 'row', 'snap', 'scare']) if (r[k]) flash(by(duel.worn, k)); if (r.stuck) { flash(by(duel.worn, 'stick')); ui.setBlow(duel.blow, duel.blow === 1); blowJump = 1; } };      // the trinkets that had a hand in it
 // the boomerang: what he threw flies back and lies in his hand again, before the next one
 const comesBack = async (thing, from) => { flash(by(duel.worn, 'back')); ui.root.add(thing.g); sounds.play('throw'); await fly({ thing, big: thing.g.scale.x, from, to: [AT.stone[0], AT.stone[1]], ms: 420, small: 1 / (0.34 * FAR.foe), spin: 7, arc: 60 }); bag.put(thing); };
 // the thing in his hand, whatever it is, from where it is seen, wherever on it the finger was; the next one rolls into the hand behind it
 const WIDE = 84 * FAR.foe / FARS[1].foe;      // how far past the middle of his chest still hits him: it goes with how large he stands
+const heads = (vx, vy, from) => { const speed = Math.hypot(vx, vy), reach = Math.min(1, speed / 0.9), short = reach < 0.45, [fx, cy] = CHEST(), cx = flip(fx), y = from[1] + (cy - from[1]) * (short ? 0.45 : 1), x = from[0] + vx / -vy * (from[1] - y); return { x, y, short, good: !short && Math.abs(x - cx) < WIDE }; };
 const throwThing = (vx, vy) => act(async () => {
   if (!bag.size) return; const from = [AT.stone[0] + back[0], AT.stone[1] + back[1]], thing = bag.take(); back = [0, 0]; hero.show('throw'); sounds.play('throw'); show(['me-fire']); setTimeout(() => { if (hero.now === 'throw') ready(); }, 360);
-  const speed = Math.hypot(vx, vy), reach = Math.min(1, speed / 0.9), short = reach < 0.45, [fx, cy] = CHEST(), cx = flip(fx), y = from[1] + (cy - from[1]) * (short ? 0.45 : 1), x = from[0] + vx / -vy * (from[1] - y), good = !short && Math.abs(x - cx) < WIDE;
-  await fly({ thing, big: thing.g.scale.x, from, to: good ? [x, y] : [x, y - (short ? -40 : 90)], ms: 300, small: 0.34 * FAR.foe, spin: -7 * Math.sign(vx || 1), arc: 40 }); bag.drop(thing);
-  if (good) { lessons.done('throw'); const r = duel.toss(thing.kind, speed > 1.6); sounds.play('land', thing.kind); if (thing.kind === 'stone' && duel.rules.stone) flash(by(duel.worn, 'stone')); if (r.lit) flash(by(duel.worn, 'light')); if (r.twice && duel.rules.hates > 2) flash(by(duel.worn, 'hates')); if (r.ground) { flash(by(duel.worn, 'grind')); sounds.play('load'); press = 0.5; } const hit = hurtFoe(r.hurt, r.twice ? 'crit' : thing.kind === 'stone' ? 'hit' : 'own'); if (duel.foe) LANDS[thing.kind](r); await Promise.all([hit, wait(FREE.land)]); if (r.back) await comesBack(thing, [x, y]); if (r.free && duel.foe) return refill(); } else { s.misses++; sounds.play('miss'); show(['foe-grin', 900], ['me']); await wait(FREE.missed); if (duel.missed().back) await comesBack(thing, [x, y - (short ? -40 : 90)]); }
+  const speed = Math.hypot(vx, vy), { x, y, short, good } = heads(vx, vy, from);
+  await fly({ thing, big: thing.g.scale.x, from, to: good ? [x, y] : [x, y - (short ? -40 : 90)], ms: 300, small: 0.34 * FAR.foe, spin: -7 * Math.sign(vx || 1), arc: 40 }); const lives = good && bounces(thing.kind); if (!lives) bag.drop(thing);
+  if (good) { lessons.done('throw'); const r = duel.toss(thing.kind, speed > 1.6); sounds.play('land', thing.kind); if (thing.kind === 'stone' && duel.rules.stone) flash(by(duel.worn, 'stone')); if (r.lit) flash(by(duel.worn, 'light')); if (r.twice && duel.rules.hates > 2) flash(by(duel.worn, 'hates')); if (r.ground) { flash(by(duel.worn, 'grind')); sounds.play('load'); press = 0.5; } const hit = hurtFoe(r.hurt, r.twice ? 'crit' : thing.kind === 'stone' ? 'hit' : 'own'); if (duel.foe) LANDS[thing.kind](r); if (lives && duel.foe && !s.next && duel.full[duel.top]) { bounce.keeps = !!r.back; await shotDown(thing, [x, y], !!r.back); } else { if (lives) bag.drop(thing); await Promise.all([hit, wait(FREE.land)]); } if (r.back) await comesBack(thing, [x, y]); if (r.free && duel.foe) return refill(); } else { s.misses++; sounds.play('miss'); show(['foe-grin', 900], ['me']); await wait(FREE.missed); if (duel.missed().back) await comesBack(thing, [x, y - (short ? -40 : 90)]); }
   await after(); refill();
 }, true);
+// It hangs over him, and the drum was pressed: a dart goes up, sticks to it, and both come down on his face. It is a shot, with whatever dart lies before the hammer; the move is still the one of the throw
+const shotDown = async (thing, from, home) => {      // `home`: the boomerang brings it back afterwards
+  const id = duel; if (await bounce.up(thing, from, duel.rules.sharp) !== 'hit' || duel !== id) return; const r = duel.shoot(GUNS[duel.gun].trick || 'crit'), at = [...bounce.at], to = FACE(); if (!r) return home || bag.drop(thing);
+  bent(r); press = 1; angleTo -= drums.notch * r.went; hero.show('recoil'); kick = 0.6; sounds.play('shot'); show(['me-fire']); setTimeout(() => { if (hero.now === 'recoil') ready(); }, 330); const dart = duel.gun === FIRST_GUN ? stage.dart() : makeShot(duel.gun, stage.air, r.tint);
+  await fly({ dart, from: [MUZZLE[0] + SET.step[0] * grown.x, MUZZLE[1] + SET.step[1] * grown.x], to: at, ms: 100, small: 0.7, turn: Math.atan2(MUZZLE[1] - at[1], at[0] - MUZZLE[0]) }); sounds.play('stuck'); await impact(45);
+  await fly({ thing, big: thing.g.scale.x, from: at, to: [flip(to[0]), to[1]], ms: 120, small: 0.7, spin: 3, arc: 0 }); stage.flakes.loose(body(), 9); if (!home) bag.drop(thing); await landed(r, r.how === 'sure' ? 'hit' : 'crit', false);
+};
 const refill = () => { if (!bag.size && !HOST) setTimeout(() => { if (!bag.size) bag.fill(deal(POCKETS, Math.random).hand); }, 500); };      // only when nobody sent him: the page by itself never runs dry
 // The thing in his hand, used on himself: it flies to his mouth and he drinks. Coffee is quick, a flask costs a move. What cannot be drunk, or is not needed, only shakes.
 const LIPS = withHero([128, 366]);
@@ -272,16 +295,17 @@ function meant([x, y]) {
 // In the last fight the television stands before him as the foe: a still tap on it opens Settings, as everywhere, a drag looks round
 const onSet = ([x, y]) => HOST && stage.boss && ui.tv.visible && Math.abs(x - ui.tv.position.x) < ui.tv.scale.x * AT.tv[2] / 2 && Math.abs(y + ui.tv.position.y) < ui.tv.scale.y * AT.tv[3] / 2;
 let told = '';
-function label() { const kinds = bag.kinds(); if (told === `${duel.gun} ${kinds}`) return; told = `${duel.gun} ${kinds}`; if (!AIMS) drumB.setAttribute('aria-label', duel.wheel ? 'Fire: tap. The drum spins, and the red dart is a critical shot. Turn to reload' : FIRES); handB.setAttribute('aria-label', kinds.length ? `${kinds[0]}. Swipe up to throw${THINGS[kinds[0]].drink ? ', tap to drink' : ''}` : 'Nothing to throw'); nextB.forEach((b, k) => { b.style.display = kinds[k + 1] ? '' : 'none'; b.setAttribute('aria-label', `Take the ${kinds[k + 1]} in hand`); }); }
+function label() { const kinds = bag.kinds(); if (told === `${duel.gun} ${kinds}`) return; told = `${duel.gun} ${kinds}`; if (!AIMS) drumB.setAttribute('aria-label', duel.wheel ? `Fire: tap. The drum spins, the red dart is a critical shot${GUNS[duel.gun].heals ? ', the green one heals' : ''}. Turn to reload` : moment.pumps ? 'Fire: hold, and let go before the cork bursts out. Turn to reload' : moment.teaches === 'flame' ? 'Fire: tap. A tap while the flame is high is a critical shot. Turn to reload' : FIRES); handB.setAttribute('aria-label', kinds.length ? `${kinds[0]}. Swipe up to throw${THINGS[kinds[0]].drink ? ', tap to drink' : ''}` : 'Nothing to throw'); nextB.forEach((b, k) => { b.style.display = kinds[k + 1] ? '' : 'none'; b.setAttribute('aria-label', `Take the ${kinds[k + 1]} in hand`); }); }
 const point = (e) => { const b = phone.getBoundingClientRect(), k = W / b.width; return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; }, turnOf = ([x, y]) => (Math.hypot(x - AT.drum[0], y - AT.drum[1]) < SLIP ? null : Math.atan2(y - AT.drum[1], x - AT.drum[0]) * 180 / Math.PI);
 let back = [0, 0], refuse = 0; const view = { x: 0, to: 0 }, aside = { x: 0, to: 0 }, away = { x: 0, to: 0 };      // `aside`: the sleuth steps out of the picture's way; `away`: so does what the thumb holds
-const duck = () => { if (!s.guard) return; const now = performance.now(); s.duckTo = Math.max(s.duckTo, now + (s.duck.tap(now) ? s.duck.ms : 130)); };      // one that is not heard only makes him flinch
-// while he strikes, the whole screen is one button; else a press is answered at once, by the thing that is meant
+const duck = () => { if (s.guard) dodge.any(); };
+// while he strikes a finger is slip.js's; else a press is answered at once, by the thing that is meant
 phone.addEventListener('pointerdown', (e) => {
-  if (s.guard) { e.stopPropagation(); duck(); return; } const own = e.target.closest('button'); if (hold || closed() || (own && ![drumB, handB, tvB, ...nextB].includes(own))) return;
-  const p = point(e), now = performance.now(), [kind, , k] = meant(p), keep = (h) => { phone.setPointerCapture(e.pointerId); hold = { kind, id: e.pointerId, p, ...h }; };
+  if (s.guard) return; const own = e.target.closest('button'); if (hold || closed() || (own && ![drumB, handB, tvB, ...nextB].includes(own))) return;
+  const p = point(e), now = performance.now(); 
+  const [kind, , k] = meant(p), keep = (h) => { phone.setPointerCapture(e.pointerId); hold = { kind, id: e.pointerId, p, ...h }; };
   if (kind === 'tv') { tvJump = 1; settings(); } else if (kind === 'wait') choose(k); else if (kind === 'look') keep({ from: view.to, t: now, set: onSet(p) });
-  else if (kind === 'drum') { keep({ t: now, a: turnOf(p), sum: 0, all: 0, loaded: 0, owed: 0, moved: false, turning: false, crit: !!moment?.pressed() }); press = 1; if (spinning) spinning.pace = WHEEL.hurry; }
+  else if (kind === 'drum' && bounce.press()) press = 1; else if (kind === 'drum') { keep({ t: now, a: turnOf(p), sum: 0, all: 0, loaded: 0, owed: 0, moved: false, turning: false, crit: !!moment?.pressed() }); press = 1; if (spinning) spinning.pace = WHEEL.hurry; }
   else { if (s.next?.hand) s.next = null; keep({ at: p, t: now, trail: [[e.timeStamp, ...p]] }); sounds.play('grab'); }      // he winds up as soon as he is free (frame)
 }, true);
 // a dart goes in at every sixth of a turn; one that he turned in while he was busy goes in when he is free
@@ -290,7 +314,7 @@ addEventListener('pointermove', (e) => {
   if (!hold || e.pointerId !== hold.id) return; const p = point(e), h = hold;
   if (h.kind === 'look') view.to = Math.max(LOOK, Math.min(32, h.from + (p[0] - h.p[0]) * (LEFTY ? -0.5 : 0.5)));
   if (h.kind === 'stone') { h.at = p; h.trail.push([e.timeStamp, ...p]); if (h.trail.length > 24) h.trail.shift(); }
-  if (h.kind === 'drum') {      // a held, aimed shot forgives a drifting thumb; near the middle of the drum a finger has no direction
+  if (h.kind === 'drum' && !(moment?.pumps && duel.full[duel.top] && !h.turning)) {      // a held, aimed shot forgives a drifting thumb, and so does the cork under pressure; near the middle of the drum a finger has no direction
     const aiming = !moment && !s.busy && duel.full[duel.top] && performance.now() - h.t > SHOT.hold; if (!h.moved && Math.hypot(p[0] - h.p[0], p[1] - h.p[1]) < (aiming ? SLIP : 12)) return; h.moved = true;
     const a = turnOf(p); if (a === null || h.a === null) { h.a = a; return; }
     let d = a - h.a; if (d > 180) d -= 360; if (d < -180) d += 360; h.a = a; h.sum += d; h.all += d; if (!spinning) { angle += d; angleTo += d; } if (Math.abs(h.all) > 24) h.turning = true;
@@ -303,16 +327,17 @@ addEventListener('pointerup', (e) => {
   if (!hold || e.pointerId !== hold.id) return; const h = hold; hold = null; const ms = performance.now() - h.t;
   if (h.kind === 'look') { view.to = 0; const p = point(e); if (h.set && ms < 500 && Math.hypot(p[0] - h.p[0], p[1] - h.p[1]) < SLIP) { tvJump = 1; settings(); } }
   if (h.kind === 'drum') {
-    angleTo = Math.round(angleTo / drums.notch) * drums.notch; if (!h.turning) { const how = moment ? (h.crit ? 'crit' : 'sure') : s.busy ? 'sure' : aimed(ms, duel.worn); if (!moment && how === 'crit' && aimed(ms) !== 'crit' && !duel.rules.hip) flash(by(duel.worn, 'sharp')); shoot(how); return; }
+    angleTo = Math.round(angleTo / drums.notch) * drums.notch; if (!h.turning) { const how = moment ? (h.crit ? 'crit' : moment.let()) : s.busy ? 'sure' : aimed(ms, duel.worn); if (!moment && how === 'crit' && aimed(ms) !== 'crit' && !duel.rules.hip) flash(by(duel.worn, 'sharp')); shoot(how); return; }
     if (!s.busy) pay(h); settle(h.loaded); if (['aim', 'empty'].includes(hero.now)) ready(); if (h.loaded || h.owed) act(async () => { pay(h); settle(h.loaded); ready(); if (h.loaded) { s.dry = false; lessons.done('reload'); await after(); } });
   }
   if (h.kind === 'stone') {      // flung up it flies; a tap on what can be drunk drinks it; let go anywhere else it rolls back
-    const end = h.trail.at(-1)[0], still = e.timeStamp - end > 90, [t0, x0, y0] = still ? h.trail.at(-1) : h.trail.find((q) => end - q[0] < 120), took = Math.max(8, end - t0), vx = (h.at[0] - x0) / took, vy = (h.at[1] - y0) / took; back = [h.at[0] - h.p[0], h.at[1] - h.p[1]];
-    if (hero.now === 'windup') ready(); if (vy < -0.25 && y0 - h.at[1] > SLIP * 0.8) throwThing(vx, vy); else if (ms < 500 && Math.hypot(...back) < SLIP) { if (THINGS[bag.kinds()[0]]?.drink) drink(); else refused(); }
+    const { vx, vy, up } = flicked(h, e); back = [h.at[0] - h.p[0], h.at[1] - h.p[1]];
+    if (hero.now === 'windup') ready(); if (up) throwThing(vx, vy); else if (ms < 500 && Math.hypot(...back) < SLIP) { if (THINGS[bag.kinds()[0]]?.drink) drink(); else refused(); }
   }
 });
 addEventListener('pointercancel', letGo);
-drumB.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') s.guard ? duck() : shoot(moment?.pressed() ? 'crit' : 'sure'); if (e.key === 'r' && !s.busy && duel.load()) act(after); });
+drumB.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && bounce.press()) { press = 1; return; } if (e.key === 'Enter' || e.key === ' ') s.guard ? duck() : moment?.pumps && duel.full[duel.top] ? hold ||= { kind: 'drum', id: 'key', p: AT.drum, t: performance.now(), all: 0 } : e.repeat || shoot(moment?.pressed() ? 'crit' : 'sure'); if (e.key === 'r' && !s.busy && duel.load()) act(after); });
+drumB.addEventListener('keyup', (e) => { if (hold?.id === 'key' && (e.key === 'Enter' || e.key === ' ')) { hold = null; shoot(moment.let()); } });      // the cork: held with a key too
 handB.addEventListener('keydown', (e) => { if (!bag.size || s.busy) return; if (e.key === 'Enter') throwThing(0.05, -1.3); if (e.key === 'd') drink(); });
 
 // ---------- the frame: fingers and planes move every frame, drawings and clay eight to twelve times a second ----------
@@ -320,8 +345,8 @@ handB.addEventListener('keydown', (e) => { if (!bag.size || s.busy) return; if (
 const REST = 0.3;      // s
 function teach(dt, now, beat) {
   const kinds = bag.kinds(), kind = kinds[0], there = away.x < 0.05 && !closed(), free = there && !s.busy, hated = kind === duel.hates, thirst = duel.hp < FULL && !s.busy && (!hated || duel.hp <= FULL / 2); s.free = free ? s.free + dt : 0;
-  const k = kinds.indexOf(duel.hates, 1), at = k > 0 ? bag.where(k) : null, drink = THINGS[kind]?.drink || 0; let want = s.guard && hints.now === 'duck' ? 'duck' : null;
-  if (SHOWN && free) want = hold?.kind === 'drum' ? (hold.turning ? null : hints.now) : hold?.kind === 'stone' ? (hints.now === 'throw' ? 'throw' : null) : s.free > REST ? lessons.next({ dart: duel.full[duel.top], dry: s.dry, kind, drink: !!drink, thirst: duel.hp <= FULL - drink, bane: !!at, glint: !!moment && !duel.rules.hip && !duel.wheel, quick: !duel.blind }) : null;
+  const k = kinds.indexOf(duel.hates, 1), at = k > 0 ? bag.where(k) : null, drink = THINGS[kind]?.drink || 0; let want = null;
+  if (SHOWN && free) want = hold?.kind === 'drum' ? (hold.turning ? null : hints.now) : hold?.kind === 'stone' ? (hints.now === 'throw' ? 'throw' : null) : s.free > REST ? lessons.next({ dart: duel.full[duel.top], dry: s.dry, kind, drink: !!drink, thirst: duel.hp <= FULL - drink, bane: !!at, glint: !!moment && !duel.rules.hip && !duel.wheel && moment.teaches, quick: !moment?.pumps }) : null;
   hints.show(want); if (want) s.hint = want; const sip = thirst && !!drink, taught = SHOWN && !lessons.known('drink'); hints.tell(SHOWN && there && hold?.kind !== 'stone' && (!sip || taught) ? kind : null, hated, sip); threaten(SHOWN && free && duel.blow === 1 ? duel.next : 0); threat?.frame(dt, beat, 0);
   return { ...hints.frame(dt, !!moment?.on), thirst: thirst && !(sip && taught), halt: hints.now === 'swap' ? k : 0 };
 }
@@ -344,13 +369,13 @@ function frame(now) {
     c.sx = c.sy = k; c.dx = x + (COOL.foot[0] - hx) * k - c.x; c.dy = y + (COOL.foot[1] - hy) * k - c.y; g.sx = g.sy = k; g.dx = x + (COOL.gunAt[0] - hx) * k - g.x; g.dy = y + (COOL.gunAt[1] - hy) * k - g.y;
   }
   const sway = calmMotion ? 0 : Math.sin(time * 0.5) * 6 * (1 - set.x), shake = calmMotion ? 0 : kick * 9 * Math.sin(now / 17); if (!calmMotion) { stage.beat(beat); stage.pan((view.x + sway) * 0.42); ui.beat(Math.floor(time * 7)); }
-  foe.turn = lean + (calmMotion ? 0 : Math.sin(tw * 1.3) * 0.9); low += ((now < s.duckTo ? 1 : 0) - low) * (1 - Math.exp(-dt * 26));      // `low`: he ducks
+  foe.turn = lean + (calmMotion ? 0 : Math.sin(tw * 1.3) * 0.9); low += ((dodge.low ? 1 : 0) - low) * (1 - Math.exp(-dt * 26));      // `low`: he ducks
   for (const l of stage.layers) { const d = l === hero ? low : 0; l.g.position.set(l.x + (view.x + sway) * l.depth + shake * l.depth + l.dx, -(l.y + Math.abs(shake) * l.depth * 0.5 + l.dy + d * 26 * FAR.him), 0); l.g.rotation.z = -l.turn * Math.PI / 180; l.g.scale.set(l.sx * (1 + d * 0.1), l.sy * (1 - d * 0.36), 1); }
   // now and then the iron of his heel catches the light
   if (!calmMotion) { nextShine -= dt; if (nextShine < 0 && shine < 0 && hero.now !== 'down') { shine = 0; nextShine = 4 + Math.random() * 4; sounds.play('glint'); } if (shine >= 0) { shine += dt / 0.75; if (shine > 1) shine = -1; } if (fresh || shine < 0) stage.shine(shine); }
-  stage.fire.frame(dt, beat, foe, duel.burn > 0 && !melting, flare); stage.soap.frame(dt, beat, stage.boss ? { x: flip(SET.at[0] + foe.dx * 1.4), y: -SET.at[1] - foe.dy - SET.wide * 0.4, w: SET.wide * 0.96, h: SET.wide * 0.9 } : { x: foe.g.position.x, y: foe.g.position.y, w: foe.w * foe.sx, h: foe.h * foe.sy }, melting ? 0 : duel.bubbles, calmMotion);
+  stage.fire.frame(dt, beat, foe, duel.burn > 0 && !melting, flare);
   // the clay: what is touched is squashed, the set jumps on its feet when the channel turns
-  const alive = calmMotion ? 0 : tw, shown = teach(dt, now, beat), deep = Math.max(press, shown.press); turnWheel(dt); angle += (angleTo - angle) * (1 - Math.exp(-dt * 22)); ui.turn.rotation.z = -(angle + shown.spin) * Math.PI / 180; ui.drum.scale.set(1 + deep * 0.05, 1 + deep * 0.05, 1 - deep * 0.5); ui.drum.position.z = -deep * 60; drums.show(duel.full, duel.red, calmMotion ? 1 : dt);
+  const alive = calmMotion ? 0 : tw, shown = teach(dt, now, beat), deep = Math.max(press, shown.press); turnWheel(dt); angle += (angleTo - angle) * (1 - Math.exp(-dt * 22)); ui.turn.rotation.z = -(angle + shown.spin) * Math.PI / 180; { const { air = 0, shake = 0 } = moment?.out || {}, k = 1 + deep * 0.05 + air * 0.1; ui.drum.scale.set(k, k, 1 - deep * 0.5); ui.drum.position.z = -deep * 60; ui.drum.position.x += shake * 5; ui.drum.rotation.z = shake * 0.05; } drums.show(duel.full, duel.tint, calmMotion ? 1 : dt);
   ui.tv.rotation.set(0.05 + Math.sin(alive * 1.1) * 0.015, 0.16 + Math.sin(alive * 0.8) * 0.03 + tvJump * 0.1, -tvJump * 0.07 * Math.sin(now / 45) + tvSpring.turn); ui.tv.scale.set(1 + tvJump * 0.05, 1 - tvJump * 0.07, 1); ui.feelers.forEach((f, k) => { f.rotation.z = tvJump * 0.35 * Math.sin(now / 30 + k * 2) + Math.sin(alive * 1.7 + k) * 0.04; }); ui.knob.rotation.z += (knobTo - ui.knob.rotation.z) * (1 - Math.exp(-dt * 18));
   // the last fight: the set is the foe. It goes where a foe's board would: his steps, his size, his lean
   if (stage.boss) {
@@ -376,8 +401,8 @@ function frame(now) {
   if (!calmMotion) { weak = ease(weak, dt, 2.2); roll = roll > 0.004 ? ease(roll, dt, 5) : 0; nextFit -= dt; if (nextFit < 0) { nextFit = 2 + Math.random() * 4; weak = 0.4 + Math.random() * 0.6; tvJump = Math.max(tvJump, weak * 0.4); if (Math.random() < 0.4) roll = 0.99; if (!s.busy && !hold) { idle++; if (idle > 8) show(['me-sleep']); else if (idle % 3 === 2) show(idle % 2 ? ['me-look', 1200] : ['foe-grin', 900], ['me']); } } }
   const sn = stage.tv.snow.material.uniforms; sn.weak.value = weak; sn.bar.value = calmMotion ? 2 : 1.2 - (time * 0.32) % 1.6; stage.tv.mat.uniforms.tear.value = weak * 0.16 + tvJump * 0.1; stage.tv.mat.uniforms.roll.value = roll;
   stage.tv.face.position.set(0, calmMotion ? 0 : (beat % 2) * 0.008, 0); stage.tv.snow.material.uniforms.on.value = snow; stage.tv.snow.material.uniforms.t.value = now % 97;
-  play.frame(dt, beat);
-  moment?.frame(dt, beat, !s.busy && !s.guard && !hold && !closed() && !duel.wheel && duel.full[duel.top]); draw(); if (awake) requestAnimationFrame(frame);
+  play.frame(dt, beat); dodge.frame(dt); bounce.frame(dt); if (bounce.on && s.next) bounce.leave();
+  { const there = !s.guard && !closed() && duel.full[duel.top]; moment?.frame(dt, beat, !s.busy && !hold && there && !duel.wheel, !s.busy && hold?.kind === 'drum' && !hold.turning && there, there); } draw(); if (awake) requestAnimationFrame(frame);
 }
 function draw() {
   renderer.setClearColor(0, 0); stage.prepare(renderer);
@@ -393,10 +418,8 @@ if (HOST) addEventListener('message', async (e) => {
   for (;;) try { await stage.ready(id); break; } catch { await wait(1500); }      // a foe of the nine met for the first time (newscenes.js: read late): the snow stays on till his sheets have come, and with the net gone they are asked for until it is back
   ready(); ranks.hide(); stage.hat.g.visible = false; aside.to = aside.x = away.to = away.x = 0; s.next = null; begin(id, hp, things, worn, spent, sneak, gun, { master, seed, first }); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } await Promise.race([stage.arm(gun), wait(1500)]); await blizzard(1, 0); opened(); if (master) { sounds.play('foe'); say('boss', 700); } if (!stage.boss) shutter();      // `master`: he waited behind the door of the map (../cel-walk/carry.js), and it is shouted before his name
 });
-// who begins (rules.js OPEN): he came from behind, and his blow is the first thing that happens; or the foe had seen him, and strikes before he has moved. `EYES`: ms, so long he looks at the foe before that
-const EYES = 700; function opened() { const id = duel; if (duel.sneaked) { flash(by(duel.worn, 'sneak')); act(() => hurtFoe(duel.sneaked, 'crit')); } else if (duel.first) act(async () => { await wait(EYES); if (duel === id) await strike(duel.first); }); }
 if (!HOST && !stage.boss) shutter();      // a fight opened by its own address (?kit=camera)
 if (Q.has('end')) (async () => { for (;;) { await fallen.show(sounds.play); fallen.hide(); } })();      // ?end: the end of a run by itself
 requestAnimationFrame(frame); HOST?.postMessage({ fight: 'ready' }, location.origin);
-window.fight = { drums, hints, lessons, sign: moment, kit, drink, loot, shove, enterMap: (n) => { map = n; }, grown, enter, SCENES, SAY, ranks, fallen, downMe, AT, lean: (v) => { lean = v; }, s, get duel() { return duel; }, shoot, throwThing, duck, cool, bag, hero, foe, stage, ui, set, look, show, tv: () => channel, fx: () => look.f };
+window.fight = { dodge, bounce, drums, hints, lessons, sign: moment, kit, drink, loot, shove, enterMap: (n) => { map = n; }, grown, enter, SCENES, SAY, ranks, fallen, downMe, AT, lean: (v) => { lean = v; }, s, get duel() { return duel; }, shoot, throwThing, duck, cool, bag, hero, foe, stage, ui, set, look, show, tv: () => channel, fx: () => look.f };
 window.sketchReady = true; arrived(); window.clipStep = () => {};

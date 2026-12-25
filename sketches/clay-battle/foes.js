@@ -10,14 +10,14 @@ import { FOES, THINGS } from './rules.js';
 // in the place of what a master of the country would have (rules.js MASTER). guess: the numbers, by the bots (duel.mjs 4000 foes, «behind the doors»)
 export const NEW = {
   movers: { hp: 21, every: 5, blow: 10, hates: 'coffee', leaves: 'stone', home: 'garden' },
-  sleepwalker: { hp: 16, every: 4, blow: 7, hates: 'skull', leaves: 'coffee', home: 'hollow' },
+  sleepwalker: { hp: 14, every: 4, blow: 7, hates: 'skull', leaves: 'coffee', home: 'hollow' },
   toads: { hp: 23, every: 3, blow: 9, hates: 'stone', leaves: 'skull', home: 'clocks' },
   angler: { hp: 18, every: 3, blow: 3, hates: 'coffee', leaves: 'clock', home: 'hollow' },
   nurse: { hp: 14, every: 3, blow: 4, hates: 'skull', leaves: 'flask', home: 'gate' },
   dentist: { hp: 16, every: 4, blow: 3, hates: 'coffee', leaves: 'coffee', home: 'clocks' },
-  closet: { hp: 26, every: 4, blow: 4, hates: 'flask', leaves: 'skull', home: 'garden', elite: true, boss: { hp: 30, blow: 1 } },
-  moon: { hp: 46, every: 2, blow: 7, hates: 'clock', leaves: 'clock', home: 'hollow', elite: true, boss: { hp: 56, blow: 0 } },
-  judge: { hp: 26, every: 4, blow: 6, hates: 'skull', leaves: 'flask', home: 'gate', elite: true, boss: { hp: 32, blow: 0 } },
+  closet: { hp: 26, every: 4, blow: 4, hates: 'flask', leaves: 'skull', home: 'garden', elite: true, boss: { hp: 43, blow: 2 } },
+  moon: { hp: 46, every: 2, blow: 7, hates: 'clock', leaves: 'clock', home: 'hollow', elite: true, boss: { hp: 62, blow: -2 } },
+  judge: { hp: 26, every: 4, blow: 6, hates: 'skull', leaves: 'flask', home: 'gate', elite: true, boss: { hp: 44, blow: 0 } },
 };
 export const NEW_IDS = Object.keys(NEW), ELITES = NEW_IDS.filter((id) => NEW[id].elite), MASTERS = Object.keys(FOES).filter((id) => !FOES[id].last);      // the four the game began with: a country is called by its master's name
 Object.assign(FOES, NEW);      // makeFight, spoils and the bots find them where they find the four
@@ -30,7 +30,7 @@ export const POOLS = Object.fromEntries(MASTERS.map((p) => [p, [p, ...NEW_IDS.fi
 // is left out, and the master holds his camp.
 export function holders(rnd, has = () => true) { const one = (l) => l[Math.floor(rnd() * l.length)]; return Object.fromEntries(Object.entries(POOLS).map(([p, l]) => [p, one(l.filter((id) => id === p || has(id)))])); }
 // Every number of a trick.
-export const T = { BREAK: 2, SLEEP: 1, SIP: 4, BAIT: 6, SLEEVE: 2, SHELF: 5, FALL: 0.2, BAN: 3 };
+export const T = { BREAK: 2, SLEEP: 2, SIP: 4, BAIT: 6, SLEEVE: 3, SHELF: 5, FALL: 0.1, BAN: 2, GAVEL: 4 };
 // His name (its last word goes across the sky), and what is typed under the counter when the fight begins: two lines of twelve signs at most. The narrative designer's pass of 2026-12-23;
 // «Лже-сыщик» is The Impostor, for the last word of The False Sleuth across the sky would be the hero's own.
 export const SAYS = {
@@ -98,7 +98,7 @@ const TRICKS = {
     st.shoot = (how) => { const r = shoot(how); if (r && breaks('drum')) r.broke = true; return r; }; st.missed = () => { breaks('hand'); return missed(); }; st.use = (kind) => { const r = use(kind); if (r && breaks('hand')) r.broke = true; return r; };
     st.toss = (kind, hard) => { const b = breaks('hand'), r = toss(kind, hard); if (b) r.broke = true; else if (kind === 'skull' && st.foe && st.ban) { then = other(st.ban.on); st.ban = null; r.lifted = true; } return r; };
     st.turn = () => {
-      if (broke) st.blow = 1; const r = turn(); if (broke) { r.gavel = true; broke = false; }
+      if (broke) st.blow = 1; const r = turn(); if (broke) { r.gavel = true; if (r.blow) r.blow += T.GAVEL; broke = false; }
       if (st.ban) { if (--st.ban.left <= 0) st.ban = { on: other(st.ban.on), left: T.BAN }; } else if (r.blow) { st.ban = { on: then, left: T.BAN }; } return r;
     };
   },
