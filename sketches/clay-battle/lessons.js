@@ -26,19 +26,19 @@ export function makeLessons(store = none, afresh = false) {
     } };
 }
 
-// The map teaches its things as the fight does (the owner, 2026-12-24: «надо как-то учить, как применять предметы на карте»), each once: `drink`, when a drink would do him good and none of it is wasted; `coffee`, when he is
+// The map teaches its things as the fight does (the owner, 2026-12-24: «надо как-то учить, как применять предметы на карте»), each once: `use`, at the gate, before his first step, of all of them at once («написать инструкцию в начале игры»); `drink`, when a drink would do him good and none of it is wasted; `coffee`, when he is
 // whole and has a cup; `fling`, when a stone or a skull has just come into its pocket. Kept apart from what the fight has taught, for the two pages are open side by side and each writes its own whole.
-export const MAP_NEED = { drink: 1, coffee: 1, fling: 1 }, TIP = { first: 2, shows: 7, rests: 12 };      // seconds on the way before the first one and after anything that broke in, how long one stands, how long till the next. guess: the numbers
-// what each says (../cel-walk/tips.js types it over the pocket), two lines of ten signs at most, as over the hand in a fight; `n`: how much the drink heals
-export const MAP_SAYS = { drink: (n) => ['Tap it:', `heals ${n}`], coffee: () => ['Tap it:', 'run faster'], fling: () => ['Tap to', 'throw out'] };
-const MAP_KEY = 'sticky-case.clay.lessons.map', MAP_MOST = { drink: 3, coffee: 3, fling: 3 };
+export const MAP_NEED = { use: 1, drink: 1, coffee: 1, fling: 1 }, TIP = { first: 2, shows: 7, rests: 12 };      // seconds on the way before the first one and after anything that broke in, how long one stands, how long till the next. guess: the numbers
+// what each says (../cel-walk/tips.js types it over the pocket), two lines of ten signs at most, as over the hand in a fight, but for `use`, which has the width of the row; `n`: how much the drink heals
+export const MAP_SAYS = { use: () => ['Tap a thing', 'to use it'], drink: (n) => ['Tap it:', `heals ${n}`], coffee: () => ['Tap it:', 'run faster'], fling: () => ['Tap to', 'throw out'] };
+const MAP_KEY = 'sticky-case.clay.lessons.map', MAP_MOST = { use: 2, drink: 3, coffee: 3, fling: 3 };
 export function makeMapLessons(store = none, afresh = false) {
   const l = makeKnown(store, afresh, MAP_KEY, MAP_NEED, MAP_MOST); let now = null, t = 0, rest = TIP.first; const end = (s) => { now = null; t = 0; rest = s; };
   return { ...l, get now() { return now; },
-    done(k) { l.done(k); if (now === k) end(TIP.first); },
-    // which one stands there now, or none. `free`: he goes his way and nothing else is said or after him; `wants`: which of them would be of use this very moment
-    tick(dt, free, wants) {
-      if (!free) { end(TIP.first); return null; } if (now && !wants[now]) end(0); if (now) { if ((t += dt) >= TIP.shows) { l.seen(now); end(TIP.rests); } return now; }
-      if ((rest -= dt) <= 0) now = Object.keys(MAP_NEED).find((k) => wants[k] && !l.known(k)) || null; return now;
+    done(k) { l.done(k); if (now === k || now === 'use') end(TIP.first); },
+    // which one stands there now, or none. `free`: he goes his way and nothing else is said or after him; `wants`: which of them would be of use this very moment; `waits`: he has not set off yet, and what stands there stays till he does. `use` does not wait its turn: it is said at once or not at all
+    tick(dt, free, wants, waits = false) {
+      if (!free) { end(TIP.first); return null; } if (now && !wants[now]) end(0); if (now) { if (!waits && (t += dt) >= TIP.shows) { l.seen(now); end(TIP.rests); } return now; }
+      if ((rest -= dt) <= 0 || (wants.use && !l.known('use'))) now = Object.keys(MAP_NEED).find((k) => wants[k] && !l.known(k)) || null; return now;
     } };
 }

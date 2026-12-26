@@ -4,13 +4,13 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import { load } from '../clay-battle/cel.js';
 import { printed } from '../clay-battle/letters.js';
-import { SIZE } from '../clay-battle/sizes.js';
+import { COL, GRID as MODULE, ROW, SIZE } from '../clay-battle/sizes.js';
 
 // CARD: the whole of it, points; SEEN: its window, from the left, from the top, the side; the picture lies under the rim by two points
-export const CARD = [300, 356], GRID = 0.35, SEEN = [20, 18, 262]; const PIC = SEEN[2] + 4, MID = [SEEN[0] + SEEN[2] / 2 - CARD[0] / 2, CARD[1] / 2 - SEEN[1] - SEEN[2] / 2], LEFT = SEEN[0] - CARD[0] / 2, TYPE = '"Courier New", Courier, monospace', EM = 0.6, frame = new THREE.PlaneGeometry(...CARD), inside = new THREE.PlaneGeometry(PIC, PIC);      // GRID: the size of a card that lies among nine
-// Nine cards, three for a map, the first map at the top, so that they are counted as one reads (the owner's marks, 2026-12-17: 1, 2, 3 on the upper row), with air at both sides of the screen («им чуть-чуть полей бы побольше»); the middle column hangs lower. `n`: the number of the piece of evidence.
+export const CARD = [300, 356], leant = (by) => CARD[0] + CARD[1] * by, GRID = (COL.wide(COL.n) - 2 * MODULE.gap) / 3 / leant(0.06), SEEN = [20, 18, 262]; const PIC = SEEN[2] + 4, MID = [SEEN[0] + SEEN[2] / 2 - CARD[0] / 2, CARD[1] / 2 - SEEN[1] - SEEN[2] / 2], LEFT = SEEN[0] - CARD[0] / 2, TYPE = '"Courier New", Courier, monospace', EM = 0.6, frame = new THREE.PlaneGeometry(...CARD), inside = new THREE.PlaneGeometry(PIC, PIC);      // leant: how wide a card is with its lean, so that no corner passes the margin. GRID: the size of a card that lies among nine, a third of the grid's width with its lean
+// Nine cards, three for a map, the first map at the top, so that they are counted as one reads (the owner's marks, 2026-12-17: 1, 2, 3 on the upper row), from one margin of the grid to the other, a gap of it between them, each in the middle of three rows; they only lean. `n`: the number of the piece of evidence.
 const LEAN = [-0.06, 0.035, -0.03, 0.05, -0.045, 0.06, -0.025, 0.055, -0.05];
-export const pile = (n) => { const k = n % 3, row = Math.floor(n / 3); return { x: 196.5 + (k - 1) * 118, y: 316 + row * 139 + (k === 1 ? 12 : 0), lean: LEAN[n] }; };
+export const pile = (n) => { const k = n % 3, row = Math.floor(n / 3); return { x: COL.m(1, COL.n) + (k - 1) * (leant(0.06) * GRID + MODULE.gap), y: ROW.m(6 + row * 3), lean: LEAN[n] }; };
 export const [FRONT, BACK] = await Promise.all(['front', 'back'].map((n) => load(`../cel-walk/art/photo-${n}.webp`)));
 const white = new THREE.MeshBasicMaterial({ map: FRONT, transparent: true, alphaTest: 0.3 });
 

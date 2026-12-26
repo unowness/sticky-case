@@ -1,6 +1,8 @@
 // The phone the two pages are drawn on: 393 by 852 points. On a computer it is a frame on a black table; on a real phone it fills the glass, and the
 // canvas is cut to the glass's own pixels, so that the large painted pixels stay even. In the frame too, since 2026-12-24: three pixels a point on a
 // screen with one or two showed one of the tube's three stripes more than the others, and the whole map was green or pink. ?fps=1 writes how many frames a second there are.
+import { drawGrid } from './grid.js';
+
 export const FRAMED = innerWidth > 600 && innerHeight > 500;
 
 export function makeScreen(W, H) {
@@ -10,6 +12,7 @@ export function makeScreen(W, H) {
   const cut = () => { if (!renderer) return; const r = Math.min(most, (devicePixelRatio || 1) * scale * host()); if (Math.abs(r - renderer.getPixelRatio()) > 0.002) renderer.setPixelRatio(r); };
   const fit = () => { scale = FRAMED ? Math.min(1, innerHeight / H) : Math.min(innerWidth / W, innerHeight / H); phone.style.transform = `scale(${scale})`; if (FRAMED) phone.style.left = `${Math.round((innerWidth - W) / 2) + W / 2}px`; cut(); };      // on a whole pixel, or its edge is blurred
   fit(); addEventListener('resize', fit); if (out) { Object.assign(out.style, { position: 'absolute', left: '8px', bottom: '4px', font: '12px ui-monospace, monospace', color: '#fff', zIndex: 1, pointerEvents: 'none' }); phone.append(out); }
+  if (window === parent && new URLSearchParams(location.search).get('grid') === '1') drawGrid(phone, W, H);      // a fight inside the map's page lies under the map's own
   return { phone,
     attach(r) { renderer = r; most = 3.2; cut(); },
     // A weak or a hot phone: the frames' mean over a third of a second past 19 ms for three seconds, and the canvas is cut coarser, twice at most.

@@ -5,6 +5,7 @@ import { stream } from '../../core/rng.js';
 import { makeCaption } from './caption.js';
 import { DODGE, makeDodge } from './dodge.js';
 import { makeHub } from './hub.js';
+import { ROW } from './sizes.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), BEAT = 1000 / 12;      // BEAT: the puppets' own clock
 const LUNGE = 240;      // ms before the blow he comes forward: he draws back slowly and strikes at once
@@ -37,7 +38,7 @@ export function makeSlip(c) {
         // a new player is waited for: half of the time to the blow goes by, then the foe stands and threatens till the thumb is where it should be
         const p = performance.now(); if (slow && !still && !m.held && waited < DODGE.patience && at() >= (m.lit + m.blow) / 2) { t0 += p - was; waited += p - was; } was = p;
         const t = at(); m.tick(t); if (t >= m.blow && (m.held || m.done)) break;
-        if (!lit && t >= m.lit) { lit = true; sounds.play('light'); if (slow && c.shown) { taught = words ||= makeCaption(c.ui, ['Press and hold'], { at: [Math.max(78, Math.min(W - 78, AT[0])), AT[1] - c.drum[2] - 58], align: 0 }); taught.start(); } }
+        if (!lit && t >= m.lit) { lit = true; sounds.play('light'); if (slow && c.shown) { taught = words ||= makeCaption(c.ui, ['Press and hold'], { at: [AT[0], ROW.b(12)], align: 0 }); taught.start(); } }
         stand(t >= m.blow - LUNGE ? [k, k, x, y, a] : t < 150 ? [1, 1, 0, 0, 0] : BACK); await wait(12);
       }
       return m.held;

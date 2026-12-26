@@ -10,25 +10,25 @@ import { CLEAN } from '../clay-battle/crt.js';
 import { makePattern } from '../clay-battle/patterns.js';
 import { PALETTES } from '../clay-battle/palettes.js';
 import { bob } from '../clay-battle/float.js';
-import { FRAME } from '../clay-battle/frames.js';
-import { SCALE, ROW, SIZE, TITLE, along } from '../clay-battle/sizes.js';
-import { GRID, emptyPlace, makePhoto, pile } from './photo.js';
+import { DEEP, FRAME } from '../clay-battle/frames.js';
+import { COL, SCALE, ROW, SIZE, TITLE, along, stand } from '../clay-battle/sizes.js';
+import { GRID, emptyPlace, leant, makePhoto, pile } from './photo.js';
 
 // Where the owner put the three lines of the cover (2026-12-17): on his coat, with air between them, Settings before Gallery.
-const LINES = [541, 601, 661].map((y) => [110, y + 7, 310, y - 7]), BACK = [16, 800, 377, 774], COUNT = [174, ROW + 26, 377, ROW + 11];
+const LINES = [541, 601, 661].map((y) => [110, y + 7, 310, y - 7]), BACK = stand(1, 3, ROW.b(15)), COUNT = stand(6, 8, ROW.m(3) + SIZE.figure / 2);
 // The other pages are laid as his map and his fight: the television in its corner, the name of the page beside it, what the page is about larger than it needs to be, and Back for the thumb.
 // Settings, two questions one under the other, each with its answers under it. The main hand, the one that throws: two words on the sides they mean, the taken one lit and large, the other dark and smaller, and the drum and the
 // stone, as large as in a fight: press a side and they change places. The colours of the whole game (the owner, 2026-12-17: «Берем все, в настройках можно выбрать»): its first page in each of them, four photographs; the cup of a dart holds the taken one.
-const ASK = [60, 236, 333, 222], SIDES = { left: [20, 349, 204, 336], right: [186, 388, 374, 375] }, SHOWN = 474, DRUM = { right: [FRAME.drum[0], SHOWN], left: [393 - FRAME.drum[0], SHOWN] }, STONE = { right: [FRAME.hand[0], SHOWN], left: [393 - FRAME.hand[0], SHOWN] };
-const PAINTS = [60, 610, 333, 596], SMALL = 0.26, lookAt = (n) => [61.5 + n * 90, 682], TILT = [-0.05, 0.035, -0.03, 0.05];
+const ASK = stand(2, 7, ROW.b(4)), SIDES = { left: stand(1, 4, ROW.m(6) + SIZE.word / 2), right: stand(5, 8, ROW.m(6, 7) + SIZE.word / 2) }, SHOWN = ROW.m(8, 11) - DEEP, DRUM = { right: [FRAME.drum[0], SHOWN], left: [393 - FRAME.drum[0], SHOWN] }, STONE = { right: [FRAME.hand[0], SHOWN], left: [393 - FRAME.hand[0], SHOWN] };
+const PAINTS = stand(2, 7, ROW.m(11, 12) + SIZE.figure / 2), SMALL = COL.wide(2) / leant(0.05), lookAt = (n) => [COL.m(n * 2 + 1, n * 2 + 2), ROW.m(13, 14)], TILT = [-0.05, 0.035, -0.03, 0.05];
 // Out of a run (the owner, 2026-12-20: «Доступ в настройки выходить»): one line under the name of the page, where the gallery has its count, far from the thumb that presses Back, and there only while a run waits.
 // It is asked twice: everything else leaves, the name of the page becomes the question, and its two answers stand where those of the main hand do, far from the line that was pressed. What ends a run is red, as the pins
 // are (frame-critic, 2026-12-20: in the corner of a page still bright the question led nothing, and Yes looked as No).
-const QUIT = [182, 173, 377, 159], DEAF = 300;
-const OPEN = 1.05, AT = 452;      // an opened card: its size, its middle
+const QUIT = stand(5, 8, ROW.m(3) + SIZE.line / 2), DEAF = 300;
+const OPEN = 1.05, AT = ROW.m(9);      // an opened card: its size, its middle
 // The screen's two switches (the owner, sheet 1036, «Давай их в настройках можно включать-выключать. Ну и включать вместе.»): on the line of Back, over against it,
 // left, foot, right, foot as every painted line, as low as Back stands; each word lit, full and pinned while on, dark and smaller while off. A press shows the switch on this very page.
-const SWITCH = { right: { pixels: [176, 804.5, 272, 797.6], lines: [288, 806.4, 377, 800] }, left: { pixels: [16, 804.5, 112, 797.6], lines: [128, 806.4, 217, 800] } }, OFF = 0.7;
+const SWITCH = { right: { pixels: stand(4, 5.5, ROW.b(15)), lines: stand(6.5, 8, ROW.b(15)) }, left: { pixels: stand(1, 2.5, ROW.b(15)), lines: stand(3.5, 5, ROW.b(15)) } }, OFF = 0.7;
 
 // `view`: the bare sheet the skies lie on; `cards`: for each piece of evidence its place, sky, paints and how to make its card; `saved`: which are found
 export async function makeMenu({ ui, over, view, phone, W, H, calm, cards, saved, hand, screen, looks, thing, sky, play, face, lefty, go, give }) {
@@ -36,7 +36,7 @@ export async function makeMenu({ ui, over, view, phone, W, H, calm, cards, saved
   const cover = await makeCover(back, { H, calm }), corner = new THREE.Group(); ui.scene.add(corner);      // `corner`: the television, while the rest of the map's interface is away
   const write = (t, at, step, o) => makeWord(over, t, { ...along(at), cap: SIZE[step], each: 45, clean: true, ...o }), head = (t, at = TITLE, step = 'title') => makeWord(over, t, { ...along(at, W, lefty), align: lefty ? -1 : 1, cap: SIZE[step], each: 45, order: 100 }), page = { menu: ['New Game', 'Settings', 'Gallery'].map((w, k) => write(w, LINES[k], 'line', { order: 122 + k * 2 })),
     settings: [head('Settings'), write('Main Hand', ASK, 'figure', { order: 104 }), write('Left', SIDES.left, 'word', { order: 108 }), write('Right', SIDES.right, 'word', { order: 112 }), write('Colors', PAINTS, 'figure', { order: 104 })],
-    switches: Object.fromEntries(Object.entries(SWITCH).map(([side, at]) => [side, ['pixels', 'lines'].map((k) => write(k === 'pixels' ? 'Pixels' : 'Lines', at[k], 'line', { align: side === 'right' ? 1 : -1, order: k === 'pixels' ? 124 : 126 }))])),
+    switches: Object.fromEntries(Object.entries(SWITCH).map(([side, at]) => [side, ['pixels', 'lines'].map((k) => write(k === 'pixels' ? 'Pixels' : 'Lines', at[k], 'line', { align: k === 'pixels' ? -1 : 1, order: k === 'pixels' ? 124 : 126 }))])),
     quit: [write('Quit Run', QUIT, 'line', { align: 1, order: 106 })], sure: [head('Quit?'), write('No', SIDES.left, 'word', { order: 108 }), write('Yes', SIDES.right, 'word', { order: 112 })],
     gallery: [head('Gallery')], back: [write('Back', BACK, 'line', { align: -1, order: 120 })], turned: [makeWord(over, 'Back', { ...along(BACK, W, true), align: 1, clean: true, cap: SIZE.line, each: 45, order: 120 })] }, counts = {}; let now = '', all = [], open = null, t = 0, busy = false, tick = 0, words = [], inRun = false, asked = 0;
   const say = (...w) => { for (const q of words) if (!w.includes(q)) q.stop(); w.forEach((q, k) => { if (!words.includes(q) || q.going) setTimeout(() => { if (words.includes(q)) q.start(); }, calm ? 0 : k * 50); }); words = w; }, count = () => { const n = `${saved.size}/${cards.length}`; return counts[n] ||= head(n, COUNT, 'figure'); };

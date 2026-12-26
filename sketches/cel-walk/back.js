@@ -5,8 +5,12 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import { load } from '../clay-battle/cel.js';
 import { mix } from '../clay-battle/gamma.js';
+import { COL, ROW } from '../clay-battle/sizes.js';
 
 const DRAWING = 1 / 12, OPEN = 0.26, SHUT = 0.24, READ = 5.15;      // seconds; how many times lighter than its ground a word must be: WCAG AA asks 4.5 of the smallest, the lines of the tube (crt.js) take a tenth of it
+
+// The moon hangs over the row of the trinkets he wears (../clay-battle/frames.js belt) and clear of it, ring and all: a trinket on it would be another colour than its neighbour (2026-12-25, when that row went up to the third)
+const MOON = [COL.m(6, 7), ROW.a(3) - 60];
 
 // ---------- the inks ----------
 const line = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), bent = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), rgb = (h) => [1, 3, 5].map((k) => line(parseInt(h.slice(k, k + 2), 16) / 255));
@@ -23,7 +27,7 @@ const SKY = `varying vec2 v; uniform float t, open, shut, fade, hush; uniform ve
     float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
     float teeth(float x) { float k = floor(x), f = fract(x); return mix(h1(k), h1(k + 1.) * .3, f); }                                   // a brush pulled off its line: each tooth steep on one side
     float cloud(vec2 d, float n, float wind, float go, float in_) { float a = atan(d.y, d.x) / (2. * PI), r = log(max(length(d), 1.)); return texture2D(low, vec2(n * a + go, r * n * .212 - wind * a + in_)).a; }
-    vec3 ground(vec2 p) { vec2 d = p - vec2(292., 149.); float r = length(d); if (r < 42.) return mix(moon, mid, .2 + .4 * hush); if (r < 51. + 2. * mod(floor(t * 3.), 2.)) return mix(top, moon, .16);
+    vec3 ground(vec2 p) { vec2 d = p - vec2(${MOON.map((v) => v.toFixed(1))}); float r = length(d); if (r < 42.) return mix(moon, mid, .2 + .4 * hush); if (r < 51. + 2. * mod(floor(t * 3.), 2.)) return mix(top, moon, .16);
       // far from the moon a sheet laid as often as near it would be drawn out, and its brush with it: past the middle of the screen it is laid twice as often. A sheet laid round is folded, face to face, and at a fold left is
       // the mirror of right; down there, where nothing stands before it, that made one great bat. So there the two sheets lie half a sheet apart, no fold upon a fold, and are wound three times as hard, which leans the two wings unlike
       bool out_ = r > 330. + 70. * teeth(atan(d.y, d.x) * 14.); vec3 c = mid; if (out_ ? cloud(d, 4., 6., -t * .1 + .3, t * .07 + .2) > .5 : cloud(d, 2., 2., -t * .05, t * .035 + .4) > .5) c = dark; if (out_ ? cloud(d, 8., 6., -t * .2 + .1, t * .14 + .3) > .5 : cloud(d * 1.06, 4., 2., -t * .11, t * .07) > .5) c = mix(deep, dark, .3); return c; }

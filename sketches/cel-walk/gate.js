@@ -5,7 +5,7 @@
 // What he holds is told where it lies already, in the three slots (the family «Угловой блок состояния»: Pragmata): a picture not yet carried out sways there (walk.js).
 import * as THREE from '../../vendor/three/three.module.js';
 import { block, knead } from '../clay-battle/clay.js';
-import { makeCaption } from '../clay-battle/caption.js';
+import { LINE, makeCaption } from '../clay-battle/caption.js';
 import { doorPlace } from './carry.js';
 
 const HIGH = 66, TALL = 2.7;      // the door in points of clay; so tall in the grass, m
@@ -37,8 +37,8 @@ export function makeGate({ scene, over, inks, small, calm }) {
       open += ((may ? 1 : 0) - open) * (calm ? 1 : 1 - Math.exp(-dt * 7)); door.rotation.y = yaw; door.userData.leaf.rotation.y = -open * 1.1; glow.opacity = open; door.scale.setScalar(TALL / HIGH * (1 - 0.1 * give));
       gem.set(at.x, at.z, open > 0.05 ? (1.55 + (calm ? 0 : Math.sin(time * 1.6) * 0.08)) * open + give * 0.4 : 0);
     },
-    // one typed note at a time; `at`: where its first line ends (`align` 1) or has its middle (0), and its foot
-    tell(lines, where, align = 1, kind = '') { this.hush(); note = makeCaption(over, lines, { at: where, align }); note.kind = kind; note.start(); },
+    // one typed note at a time; `at`: where its first line ends (`align` 1) or has its middle (0), and its foot; `foot`: how low it reaches
+    tell(lines, where, align = 1, kind = '') { this.hush(); note = makeCaption(over, lines, { at: where, align }); note.kind = kind; note.foot = where[1] + (lines.length - 1) * LINE + 4; note.start(); },
     hush() { if (!note) return; over.root.remove(note.g); note.g.traverse((o) => { o.material?.uniforms?.map?.value?.dispose(); o.geometry?.dispose(); o.material?.dispose(); }); note = null; },
     notes(dt) { note?.frame(dt, calm); },
   };

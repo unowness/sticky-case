@@ -1,13 +1,13 @@
 // One of three trinkets (../clay-battle/trinkets.js), at the gate of every map and before the last fight: the sky of the place covers the map (back.js)
 // and three of them come down, each in a round place of clay, as the spoils of a fight lie (loot.js), with its name painted and its rule
-// typed, as the headline of a photograph is (photo.js). A tap takes one: it flies to the column under his heart (kit.js), the other two sink. No title: what
+// typed, as the headline of a photograph is (photo.js). A tap takes one: it flies to the row over his pockets (kit.js), the other two sink. No title: what
 // comes up after the gate is read by itself, as the spoils are («Take One» struck out, the owner, 2026-12-17).
 // They lie as a stack, three lines, the rule beside the thing («беру S1·A», the owner on sheet 1041, 2026-12-20; three across could not hold the names at the label's size).
 import * as THREE from '../../vendor/three/three.module.js';
 import { clay } from '../clay-battle/clay.js';
 import { HOLLOW, makeDent } from '../clay-battle/things.js';
 import { makeWord } from '../clay-battle/letters.js';
-import { SIZE } from '../clay-battle/sizes.js';
+import { COL, ROW, SIZE, stand } from '../clay-battle/sizes.js';
 import { trinket } from '../clay-battle/kit.js';
 import { SAYS } from '../clay-battle/trinkets.js';
 import { typed } from './photo.js';
@@ -19,11 +19,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)), BREATH = 120, GLANCE
 // `r`: the radius of a place; `at`: its middle; `name`: the line the name stands on, from, to, how it is aligned (-1 left, 0 middle); `say`: where the typed rule begins, how it is
 // aligned, how many signs a line holds, its height in points; `hit`: the box a finger may press, round the place's middle. Everything of an offer lies at one depth, the glass's
 // own (Z), so that a point here is a point of the screen: at three depths the clay camera spread the dents 11 % from the middle and the names 4 % (frame-critic, 2026-12-19).
-// The stack stands clear of the column he wears, every rule but the shortest in two lines. Its margins to the screen's two edges are even, measured on the longest names, which fill
+// The stack stands clear of the row he wears, every rule but the shortest in two lines. Its margins to the screen's two edges are even, measured on the longest names, which fill
 // their line: 64 at the left from the place's rim, 63 at the right from the name's end (the owner's two boxes on a screenshot, 2026-12-21: the left was empty and the names ran to the edge;
 // they were 79 and 28). Long names are drawn a little narrower for it, never smaller (letters.js).
 export const Z = 4;
-const L = { r: 44, at: (k) => [108, 340 + k * 122], name: ([x, y]) => [[x + 62, y - 4], [x + 222, y - 18.2], -1], say: ([x, y]) => [x + 62, y + 20, -1], wide: 18, pt: 16, hit: [-56, -61, 314, 122] };
+const X = COL.a(4), HIGH = ROW.m(9) - ROW.m(6, 7), L = { r: 42, at: (k) => [COL.m(2, 3), ROW.m(9) + (k - 1) * HIGH], name: ([, y]) => { const [a, b, c, d] = stand(4, 7, y - 11); return [[a, b], [c, d], -1]; }, say: ([, y]) => [X, y + 20, -1], wide: 18, pt: 16, hit: [-56, -HIGH / 2, 314, HIGH] };
 export const TOP = L.at(0)[1] - L.r - 4;      // where the stack begins: what is said of a worn trinket meanwhile stands over it
 // a rule in lines of at most `n` signs, broken between words; as few lines as it needs, and those as even as they can be, so that no word is left alone on the last
 function lines(text, n) {
@@ -41,7 +41,7 @@ export function makePick(ui, phone, art, { give, juice, back }) {
     // Settings lie over it: nothing of it can be pressed meanwhile
     rest(v) { away = v; },
     paint(p, place) { ink = p.paper[0]; juice.paint(p); back.paint(p, place); },
-    // `ids`: the three; `to`: where the one taken goes, and how large it is there (or a function of its id: the column is laid by what is drawn). Answers with its id.
+    // `ids`: the three; `to`: where the one taken goes, and how large it is there (or a function of its id: the row is laid by what is drawn). Answers with its id.
     async offer(ids, sound, to) {
       on = true; list = []; play = sound; t = 0; back.show(); await wait(BREATH); if (!on) return null; play('loot');
       list = ids.map((id, k) => {
@@ -65,7 +65,7 @@ export function makePick(ui, phone, art, { give, juice, back }) {
         q.word.frame(dt * (q.gone ? hand.apart[q.won ? 0 : 1] : 1), beat, 0); q.at = Math.min(1, q.at + dt / hand.come); { const no = away || q.at < 1; if (q.b.hidden !== no) q.b.hidden = no; } if (q.gone) q.gone = Math.min(1, q.gone + dt / FLY); const g = q.gone ? 0 : Math.max(0, give(q.b)), stop = hand.stop, o = q.gone <= stop ? 0 : (q.gone - stop) / (1 - stop), off = Math.min(1, q.gone / hand.gone);
         if (!q.down && q.at >= hand.land) { q.down = true; juice.burst(hand.down, q.x, q.y); if (hand.down.kick) back.kick(hand.down.kick); play(hand.sounds.down); }
         q.g.visible = q.at > 0 || !hand.down;
-        if (q.won && q.gone) {      // struck, it stands white for a moment; then to its place in the column, smaller, and into the column's own one
+        if (q.won && q.gone) {      // struck, it stands white for a moment; then to its place in the row, smaller, and into the row's own one
           const [x, y, s, turn] = hand.fly(o, q), k = o > 0 || !stop ? 1 : hand.struck; q.g.position.set(x, -y, Z); q.g.scale.setScalar(Math.max(0.001, s * k)); q.g.rotation.z = turn; q.g.children.forEach((c) => { if (c !== q.m && c !== q.white) c.visible = stop ? o <= 0 : o < 0.2; }); if (q.white) q.white.visible = o <= 0;
           if (hand.ghosts && o > 0 && Math.floor(o * hand.ghosts) !== q.left) { q.left = Math.floor(o * hand.ghosts); juice.print(art[q.id], x, y, q.big * s * 0.6, turn); }
         } else if (q.gone) { const side = q.k === 1 ? 1 : -1, [x, y, w, h, turn] = hand.leave(off, side, q.k - 1 || 0.3); q.g.position.set(q.x + x, -q.y - y, Z); q.g.scale.set(Math.max(0.001, w), Math.max(0.001, h), Math.max(0.001, w)); q.g.rotation.z = -turn;

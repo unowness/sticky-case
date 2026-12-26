@@ -3,7 +3,7 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import { figure } from './type.js';
 import { makeFlaps } from './flaps.js';
-import { CARD, SIZE } from './sizes.js';
+import { CARD, SIZE, TV } from './sizes.js';
 import { mergeVertices } from '../../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { GAMMA, mix } from './gamma.js';
 import { CLEAN } from './crt.js';
@@ -51,6 +51,8 @@ export function clay(color, o = {}) {
 export const stoneGeo = (size) => { let g = new THREE.IcosahedronGeometry(size, 3); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 0.01); const p = g.attributes.position, v = V(0, 0), cuts = [[0.3, 0.8, 0.6, 0.8], [-0.7, 0.4, 0.6, 0.78], [0.8, -0.1, 0.6, 0.8], [-0.2, -0.6, 0.75, 0.78], [0.1, 0.15, 1, 0.84], [-0.9, -0.3, 0.2, 0.8], [0.5, -0.8, 0.3, 0.8], [-0.2, 1, 0, 0.82]].map(([x, y, z, d]) => [V(x, y, z).normalize(), d * size]);
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const [n, d] of cuts) { const o = v.dot(n) - d; if (o > 0) v.addScaledVector(n, -o); } v.y *= 0.82; p.setXYZ(i, v.x, v.y, v.z); } const n = knead(g, 1.6, 26).toNonIndexed(); creased(n, 0.5); return n; };
 
+// the outline of the red heart, points round its middle, up is up; the clay one is cut out of it, and the flat one on the glass of the set (tv.js)
+export function heartShape() { const s = new THREE.Shape(); s.moveTo(0, -13); s.bezierCurveTo(-17, -1, -15, 13, -6, 12); s.bezierCurveTo(-2, 12, 0, 8, 0, 6); s.bezierCurveTo(0, 8, 2, 12, 6, 12); s.bezierCurveTo(15, 13, 17, -1, 0, -13); return s; }
 // `moonlit`: the fight's own light, one shadow and the moon with its figures (sheet 1034); the map keeps its lamp until the owner has seen it there
 export function makeClay(W, H, tvTexture, at, moonlit = false) {
   const scene = new THREE.Scene(), DIST = 1500, camera = new THREE.PerspectiveCamera(2 * Math.atan(H / 2 / DIST) * 180 / Math.PI, W / H, 10, 4000);
@@ -65,21 +67,22 @@ export function makeClay(W, H, tvTexture, at, moonlit = false) {
   const spot = (x, y, z = 0) => { const g = new THREE.Group(); g.position.set(x, -y, z); root.add(g); return g; };
 
   // ---------- the television ----------
-  const [tx, ty, tw, th] = at.tv, tv = spot(tx + tw / 2, ty + th / 2), bh = th - 44, gw = tw * 0.64, gh = bh * 0.76, gx = -tw * 0.125, by = -12;
-  mesh(knead(block(tw, bh, 46, 17), 2.4, 46), M.tv, tv, 0, by, -24);
-  mesh(knead(block(gw + 14, gh + 14, 12, 6), 1, 30), M.tvDark, tv, gx, by, -2);
+  // modelled in one size (sizes.js TV) and hung as large as its box is wide: `box` holds all of it, so that `tv` itself stands, turns and grows as it did (battle.js, the last fight)
+  const [tx, ty] = at.tv, less = at.tv[2] / TV[0], [tw, th] = TV, tv = spot(tx + tw * less / 2, ty + th * less / 2), box = new THREE.Group(), bh = th - 44, gw = tw * 0.64, gh = bh * 0.76, gx = -tw * 0.125, by = -12; box.scale.setScalar(less); tv.add(box);
+  mesh(knead(block(tw, bh, 46, 17), 2.4, 46), M.tv, box, 0, by, -24);
+  mesh(knead(block(gw + 14, gh + 14, 12, 6), 1, 30), M.tvDark, box, gx, by, -2);
   const glassGeo = new THREE.PlaneGeometry(gw, gh, 16, 12), gp = glassGeo.attributes.position; for (let i = 0; i < gp.count; i++) { const a = gp.getX(i) / gw * 2, b = gp.getY(i) / gh * 2, r = 1 - 0.07 * (a * a * b * b); gp.setXYZ(i, gp.getX(i) * r, gp.getY(i) * r, 6 + 7 * (1 - a * a) * (1 - b * b)); }
-  mesh(glassGeo, new THREE.MeshBasicMaterial({ map: tvTexture }), tv, gx, by);
-  const ring = []; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, p = (v) => Math.sign(v) * Math.abs(v) ** 0.36; ring.push(V(gx + p(Math.cos(a)) * (gw / 2 + 3), by + p(Math.sin(a)) * (gh / 2 + 3), 6)); } put(coil(ring, 6, true), M.knob, tv);
-  const kx = tw / 2 - tw * 0.115, knob = new THREE.Group(); knob.position.set(kx, by + bh * 0.26, 2); tv.add(knob);
+  mesh(glassGeo, new THREE.MeshBasicMaterial({ map: tvTexture }), box, gx, by);
+  const ring = []; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, p = (v) => Math.sign(v) * Math.abs(v) ** 0.36; ring.push(V(gx + p(Math.cos(a)) * (gw / 2 + 3), by + p(Math.sin(a)) * (gh / 2 + 3), 6)); } put(coil(ring, 6, true), M.knob, box);
+  const kx = tw / 2 - tw * 0.115, knob = new THREE.Group(); knob.position.set(kx, by + bh * 0.26, 2); box.add(knob);
   const puck = new THREE.CylinderGeometry(13, 14.5, 11, 20, 2); puck.rotateX(Math.PI / 2); mesh(knead(puck, 0.7, 12), M.knob, knob); mesh(knead(block(5, 23, 8, 2.4), 0.4, 8), M.tvDark, knob, 0, 0, 7);
-  for (let k = 0; k < 3; k++) put(coil([V(kx - 12, by - bh * 0.1 - k * 10, 1), V(kx + 12, by - bh * 0.1 - k * 10, 1)], 2.6, false, false), M.tvDark, tv);
-  const fk = Math.min(1, tw / 165), fx = (tx + tw / 2 > W / 2 ? tw * 0.21 : gx - 13 * fk);      // clear of the camera's black island, on either side of it
-  const feelers = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(fx + s * 8 * fk, by + bh / 2 - 4, -20); a.scale.setScalar(fk); put(coil([V(0, 0), V(s * 14, 16, 3), V(s * 34, 33)], 3), M.tvDark, a); mesh(new THREE.SphereGeometry(6.5, 14, 10), M.cup, a, s * 35, 34); tv.add(a); return a; });
-  for (const s of [-1, 1]) mesh(knead(block(22, 16, 24, 6), 1, 14), M.tvDark, tv, s * tw * 0.33, by - bh / 2 - 3, -22);
+  for (let k = 0; k < 3; k++) put(coil([V(kx - 12, by - bh * 0.1 - k * 10, 1), V(kx + 12, by - bh * 0.1 - k * 10, 1)], 2.6, false, false), M.tvDark, box);
+  const fk = Math.min(1, tw / 165), fx = (tx + tw * less / 2 > W / 2 ? tw * 0.21 : gx - 13 * fk);      // clear of the camera's black island, on either side of it
+  const feelers = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(fx + s * 8 * fk, by + bh / 2 - 4, -20); a.scale.setScalar(fk); put(coil([V(0, 0), V(s * 14, 16, 3), V(s * 34, 33)], 3), M.tvDark, a); mesh(new THREE.SphereGeometry(6.5, 14, 10), M.cup, a, s * 35, 34); box.add(a); return a; });
+  for (const s of [-1, 1]) mesh(knead(block(22, 16, 24, 6), 1, 14), M.tvDark, box, s * tw * 0.33, by - bh / 2 - 3, -22);
 
   // what it stands and points with when it leaves its corner (the last fight): boots, gloves; and the darts that stay on its glass
-  const limbs = new THREE.Group(), stuck = new THREE.Group(); limbs.visible = false; tv.add(limbs, stuck); { const y = by - bh / 2, k = tw / 130;
+  const limbs = new THREE.Group(), stuck = new THREE.Group(); limbs.visible = false; box.add(limbs, stuck); { const y = by - bh / 2, k = tw / 130;
     const legs = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * tw * 0.19, y + 2, -26); put(coil([V(0, 4), V(s * 7 * k, -16 * k), V(s * 2 * k, -36 * k)], 5.6 * k), M.tvDark, g); const b = new THREE.SphereGeometry(13 * k, 20, 14); b.scale(1.5, 0.78, 1.1); mesh(knead(b, 0.8, 12), M.boot, g, s * 2 * k - 6 * k, -42 * k, 6); mesh(knead(block(40 * k, 6 * k, 26 * k, 2.6), 0.5, 12), M.card, g, s * 2 * k - 6 * k, -50 * k, 6); limbs.add(g); return g; });
     const arms = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * (tw / 2 - 2), by + 2, -18); put(coil([V(0, 0), V(s * 20 * k, -12 * k), V(s * 30 * k, 10 * k)], 4.6 * k), M.tvDark, g); const h = new THREE.Group(); h.position.set(s * 31 * k, 16 * k, 4); const palm = new THREE.SphereGeometry(9.5 * k, 16, 12); palm.scale(1, 1, 0.7); mesh(palm, M.face, h); for (const [a, l] of [[-0.75, 15], [-0.1, 18], [0.55, 16], [1.5, 12]]) put(coil([V(0, 0), V(Math.sin(a * s) * l * k, Math.cos(a) * l * k)], 4 * k, false, false), M.face, h); g.add(h); limbs.add(g); return g; });
     // the right one at rest, where the picture has no room for it held out (scenes.js SET.both): the elbow a little out, the glove on the hip (the owner, 2026-12-24: «доделай ему руку»)
@@ -89,7 +92,7 @@ export function makeClay(W, H, tvTexture, at, moonlit = false) {
   // the health: a heart of clay and two leaves. The second row is leaves alone: the moves till the foe's blow, which a word explains (battle.js), or a clock on the map. `at.side`: to which
   // side of the heart its leaves stand; `at.leaf`: where the last leaf of the second row stands, from the place of the row
   const SIDE = at.side || 1, hp = spot(...at.hp), blow = spot(...at.blow), hpLeaves = makeFlaps(), blowLeaves = makeFlaps(); hp.add(hpLeaves.g); blow.add(blowLeaves.g); hpLeaves.g.position.x = SIDE > 0 ? CARD.sign + CARD.w + CARD.gap : -CARD.sign; blowLeaves.g.position.x = at.leaf || 0;
-  const heart = new THREE.Group(); heart.position.z = 2; hp.add(heart); { const s = new THREE.Shape(); s.moveTo(0, -13); s.bezierCurveTo(-17, -1, -15, 13, -6, 12); s.bezierCurveTo(-2, 12, 0, 8, 0, 6); s.bezierCurveTo(0, 8, 2, 12, 6, 12); s.bezierCurveTo(15, 13, 17, -1, 0, -13); let g = new THREE.ExtrudeGeometry(s, { depth: 3, bevelThickness: 4, bevelSize: 2.4, bevelSegments: 4, curveSegments: 10 }); g.deleteAttribute('uv'); g.deleteAttribute('normal'); mesh(knead(mergeVertices(g, 0.01), 0.5, 10), M.heart, heart); }
+  const heart = new THREE.Group(); heart.position.z = 2; hp.add(heart); { let g = new THREE.ExtrudeGeometry(heartShape(), { depth: 3, bevelThickness: 4, bevelSize: 2.4, bevelSegments: 4, curveSegments: 10 }); g.deleteAttribute('uv'); g.deleteAttribute('normal'); mesh(knead(mergeVertices(g, 0.01), 0.5, 10), M.heart, heart); }
 
   // ---------- the drum ----------
   const [dx, dy, dr] = at.drum, drum = spot(dx, dy), turn = new THREE.Group(), six = new THREE.Group(); drum.add(turn); turn.add(six); turn.position.z = 23; drum.rotation.set(-0.2, -0.16, 0);      // half its thickness: it leans about its own middle, or it would stand four points beside its place

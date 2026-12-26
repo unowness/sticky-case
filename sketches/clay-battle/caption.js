@@ -9,11 +9,19 @@ export const TYPE = '"Courier New", Courier, monospace', PT = 16, EM = 0.57, LEA
 const RIM = 2.6, K = 6, HIGH = 4;      // points of ink round everything; pixels of a drawing for a point; how far before the page, as «Hit in»
 export const wideTyped = (t, pt = PT) => t.length * pt * EM;
 
+// The ways of the pen, the same over the fight's things and over the map's pockets (hints.js, ../cel-walk/tips.js). LINE: from line to line; AIR: what a caption keeps from the thing it stands over, and an arrow from the
+// thing it points at (the owner, 2026-12-22: «стрелка слишком близко указывает на барабан»). Every arrow leaves its words a sign and a half away and is a single bow, never a wave: `a`, where it begins, `b`, where it heads, `c`, from where it comes, `d`, where it ends.
+export const LINE = PT * LEAD, AIR = PT, CAP = 10;      // CAP: from the foot of a typed line to the head of its capitals: a line typed under the head of a row stands so far under it
+export const bow = (a, b, c, d, n = 12) => Array.from({ length: n + 1 }, (_, k) => { const t = k / n; return [0, 1].map((i) => a[i] * (1 - t) ** 3 + 3 * b[i] * t * (1 - t) ** 2 + 3 * c[i] * t * t * (1 - t) + d[i] * t ** 3); });
+export const round = ([x, y], deg, r) => [x + Math.cos(deg * Math.PI / 180) * r, y + Math.sin(deg * Math.PI / 180) * r];
+// a tap: out of an end of the last line (`a`, `way`: 1 to the right, -1 to the left), over and square down onto the rim of what stands at `at`, `r` its half-width and the air it keeps, `deg` round from its right
+export const tapping = (a, way, at, r, deg) => { const d = round(at, deg, r); return bow(a, [a[0] + way * LINE, a[1]], round(d, deg, LINE), d); };
+
 const DYES = { paper: { value: new THREE.Color('#f0ead2') }, ink: { value: new THREE.Color('#0b0c1c') } };
 export function dyeCaptions(pal) { DYES.paper.value.set(pal.paper[0]); DYES.ink.value.set(pal.ink); }
 const made = (vertexShader, fragmentShader, uniforms) => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, vertexShader, fragmentShader, uniforms: { ...DYES, ...uniforms } });
 
-// `lines`: what is typed; `at`: where the first line begins (`align` -1), has its middle (0) or ends (1), and its foot; `end(side)`: a sign's step past the end of the last line, for an arrow to leave from; `sign(line, i)`: the middle of a sign and its foot, `i` from the end if it is less than 0
+// `lines`: what is typed; `at`: where the first line begins (`align` -1), has its middle (0) or ends (1), and its foot; `end(side)`: a sign and a half past the end of the last line, for an arrow to leave from (a sign until the owner drew it further off, 2026-12-24); `sign(line, i)`: the middle of a sign and its foot, `i` from the end if it is less than 0
 export function makeCaption(ui, lines, { at: [x, y], align = -1, pt = PT, order = 80 }) {
   // a colon at the end of a line that is flush right hangs in the margin, so that the words and not the dots make the edge
   const hung = (l) => (align > 0 && l.endsWith(':') ? 1 : 0), body = Math.max(...lines.map((l) => l.length - hung(l))), cols = body + Math.max(...lines.map(hung)), from = (l) => (align < 0 ? 0 : align ? body - l.length + hung(l) : (cols - l.length) / 2);
@@ -27,7 +35,7 @@ export function makeCaption(ui, lines, { at: [x, y], align = -1, pt = PT, order 
       vec4 t = texture2D(map, u); float a = clamp(max(t.r, t.g), 0., 1.); gl_FragColor = vec4(mix(ink, paper, t.r), a); }`, { map: { value: map }, typed }));
   const g = new THREE.Group(), all = lines.length * cols + 2; m.position.set(left - pad + w / 2, -(y - pt * 0.8 - pad + h / 2), HIGH); m.renderOrder = order; m.layers.set(CLEAN); g.add(m); g.visible = false; ui.root.add(g);
   const last = lines.at(-1), foot = y + (lines.length - 1) * lead;
-  return { g, get on() { return g.visible; }, end: (side = 1) => [left + (from(last) + (side > 0 ? last.length : 0)) * step + side * step, foot - pt * 0.28], sign: (k, i) => [left + (from(lines[k]) + i + (i < 0 ? lines[k].length : 0) + 0.5) * step, y + k * lead], start() { g.visible = true; typed.value = 0; }, hide() { g.visible = false; },
+  return { g, get on() { return g.visible; }, end: (side = 1) => [left + (from(last) + (side > 0 ? last.length : 0)) * step + side * step * 1.5, foot - pt * 0.28], sign: (k, i) => [left + (from(lines[k]) + i + (i < 0 ? lines[k].length : 0) + 0.5) * step, y + k * lead], start() { g.visible = true; typed.value = 0; }, hide() { g.visible = false; },
     frame(dt, calm) { if (g.visible && typed.value < all) typed.value = calm ? all : Math.min(all, typed.value + dt * 60); } };      // sixty letters a second: it is there before he looks
 }
 

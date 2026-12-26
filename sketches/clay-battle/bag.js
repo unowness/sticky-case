@@ -16,10 +16,12 @@ export const WAITING = FRAME.wait.length;
 // ?queue=rows the fixed places of FRAME.wait. `at`: the ring's middle from the hand's, pt; `a`, `b`: its half widths;
 // `tilt`: radians; `near`, `far`: sizes in front and behind; `z`: how far before and behind the hand, pt; `speed`: radians a second.
 export const ORBIT = {
-  orbit: { at: [-10, 0], a: 62, b: 42, tilt: -0.5, near: 1, far: 0.6, z: [90, -80], speed: 0.3 },
+  orbit: { at: [0, 4], a: 68, b: 46, tilt: -0.5, near: 1, far: 0.6, z: [90, -80], speed: 0.3 },      // wider, and round the middle of the thing itself (the owner's layout, 2026-12-24)
   ring: { at: [-12, 2], a: 56, b: 36, tilt: 0, near: 1, far: 0.6, z: [90, -80], speed: 0.3 },
 };
-const SHOWN_AT = 2.9;      // where on the ring a thing stands still while an arrow points at it (hints.js), radians: in front, at the inner side, clear of the hand, under its caption
+export const SHOWN_AT = 2.9;      // where on the ring a thing stands still while an arrow points at it (hints.js), radians: in front, at the inner side, clear of the hand, under its caption
+// from the middle of the hand to a place on the ring, for a right hand
+export const onRing = (o, th) => { const lx = o.a * Math.cos(th), ly = o.b * Math.sin(th), c = Math.cos(o.tilt), s = Math.sin(o.tilt); return [o.at[0] + lx * c - ly * s, o.at[1] + lx * s + ly * c]; };
 const TAU = Math.PI * 2, round = (v) => v - TAU * Math.round(v / TAU);
 const HALF = FRAME.hand[2] / 26, BIG = { stone: HALF, flask: HALF * 0.81, skull: HALF * 0.93, clock: HALF * 0.84, coffee: HALF * 0.89 }, SMALL = 0.72, DEEP = -110;      // HALF: a stone as wide as its place (things.js draws it 26 points from the middle to the edge); `DEEP`: behind the drum
 
@@ -32,7 +34,7 @@ export function makeBag(ui, [cx, cy], wait, side, orbit = null) {
   // the tag: a small red heart and what it gives, under the thing in the hand, clear of those that wait
   const tag = new THREE.Group(), says = {}; tag.visible = false; ui.root.add(tag); { const h = ui.heart.children[0].clone(); h.scale.setScalar(0.62); h.position.set(-15, 0, 0); tag.add(h); for (const kind of Object.keys(THINGS)) if (THINGS[kind].drink) { const n = says[kind] = figure(`+${THINGS[kind].drink}`, SIZE.print, { face: ui.M.face, rim: ui.M.ink, align: -1 }); n.position.x = -4; tag.add(n); } }
   // a place on the ring: where, how near (1 in front, -1 behind)
-  const ring = (th) => { const o = orbit, lx = o.a * Math.cos(th), ly = o.b * Math.sin(th), c = Math.cos(o.tilt), s = Math.sin(o.tilt); return [cx - side * (o.at[0] + lx * c - ly * s), cy + o.at[1] + lx * s + ly * c, Math.sin(th)]; };
+  const ring = (th) => { const [x, y] = onRing(orbit, th); return [cx - side * x, cy + y, Math.sin(th)]; };
   return { slot, tag, orbit, colours, size0: (kind) => BIG[kind], kinds: () => list.map((t) => t.kind), get first() { return list[0]; }, get size() { return list.length; },
     where: (k) => (list[k] && k <= WAITING ? [list[k].x, list[k].y, orbit ? Math.sin(list[k].th ?? 0) : 1] : null),
     fill(kinds) { for (const t of list) ui.root.remove(t.g); list = kinds.map(item); },
